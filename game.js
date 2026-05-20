@@ -466,138 +466,236 @@ function buildDeadMarshLayout() {
 }
 const MAZE_DEAD_MARSHES = buildDeadMarshLayout();
 
-// L5 Black Gate — 25 × 36 vertical-scroll map. A single massive iron gate
-// fills the top three rows with one wide opening at cols 10-14 where the
-// Haradrim column marches through together. A snaking 2-tile-wide path
-// curves from the bottom-right spawn out to the LEFT wall (col 1), back
-// to the RIGHT wall (col 22), to the LEFT wall again, then turns straight
-// up into the gate's centre. Because each curve apex touches the map's
-// edge, the path fully divides the playable hills — Frodo cannot get from
-// the left hill region to the right one (or above-curve to below-curve)
-// without stepping on the path.
+// L5 Black Gate — 25 × 36 vertical-scroll map.
+//
+// The path is a winding 3-wide road that enters from the bottom-LEFT, snakes
+// wall-to-wall four times, and exits up through the centred gate opening.
+// Because each horizontal arm of the snake touches a side wall, the path
+// fully partitions the hill region into 5 bands. Frodo (spawning bottom-RIGHT)
+// must cross the path FOUR times to reach the top-left lookout, timing each
+// crossing between Haradrim in the marching column.
 //
 // Hill terrain is tiered by colour:
 //   'q' fast hill  (lightest) — 75% movement
 //   'r' medium hill           — 50% movement (default fill)
 //   'p' slow hill             — 25% movement
-//   'X' impassable rock       — wall, darkest jagged outcrop
-// Tiers are scattered deterministically by a position hash so the layout
-// is stable across runs but visually broken up.
+// Tiers are scattered deterministically by a position hash so the layout is
+// stable across runs but visually broken up.
 //
 // Tile chars:
 //   'G' gate iron        — wall, dark iron with corner rivets
 //   'o' gate opening     — wall, dark threshold with red glow ("into Mordor")
 //   '.' path             — walkable, smooth trodden ash (full speed)
 //   'q'/'r'/'p' hill     — walkable tiers (see speeds above)
-//   'X' impassable       — wall, dark rock outcrop
 //   'L' lookout          — walkable; trigger for there-and-back
-//   'F' Frodo / 's' Sam / 'm' Sméagol spawn markers
+//
+// The Haradrim follow the path by waypoint, so the centerline is defined
+// here in one place and reused both by the carver and by the marching AI
+// (see BLACK_GATE_NEXT_ON_PATH below).
+
+const BLACK_GATE_PATH_WAYPOINTS = [
+  { x:  2, y: 34 },   // bottom-LEFT spawn — Haradrim enter here
+  { x:  2, y: 29 },   // up the left wall
+  { x: 22, y: 29 },   // across to right wall (Frodo crossing #1)
+  { x: 22, y: 23 },   // up the right wall
+  { x:  2, y: 23 },   // back to left wall (Frodo crossing #2)
+  { x:  2, y: 17 },   // up
+  { x: 22, y: 17 },   // across to right (Frodo crossing #3)
+  { x: 22, y: 11 },   // up
+  { x: 12, y: 11 },   // turn in toward the gate column (Frodo crossing #4)
+  { x: 12, y:  3 },   // up to the threshold (next step is 'o' gate iron)
+];
+
+// Expand a waypoint polyline into the full sequence of tile coords it passes
+// through. Each consecutive pair of returned tiles differs by exactly one
+// step in x OR y, so the marching AI can read "what's my next tile?" with no
+// pathfinding. Used both at maze build time (3x3 carve at each tile) and at
+// runtime (Haradrim navigation).
+function expandPath(waypoints) {
+  const tiles = [];
+  const push = (x, y) => {
+    const last = tiles[tiles.length - 1];
+    if (!last || last.x !== x || last.y !== y) tiles.push({ x, y });
+  };
+  for (let i = 0; i < waypoints.length - 1; i++) {
+    const a = waypoints[i], b = waypoints[i + 1];
+    push(a.x, a.y);
+    let x = a.x, y = a.y;
+    while (x !== b.x || y !== b.y) {
+      if (x !== b.x) x += Math.sign(b.x - x);
+      else y += Math.sign(b.y - y);
+      push(x, y);
+    }
+  }
+  return tiles;
+}
+const BLACK_GATE_PATH_TILES = expandPath(BLACK_GATE_PATH_WAYPOINTS);
+// "x,y" -> next {x,y} along the path. Haradrim AI looks up its current tile
+// to find where to step next. Tiles at the very end map to undefined.
+const BLACK_GATE_NEXT_ON_PATH = (() => {
+  const m = new Map();
+  for (let i = 0; i < BLACK_GATE_PATH_TILES.length - 1; i++) {
+    const t = BLACK_GATE_PATH_TILES[i];
+    m.set(`${t.x},${t.y}`, BLACK_GATE_PATH_TILES[i + 1]);
+  }
+  return m;
+})();
+
 function buildBlackGateLayout() {
   const cols = 25, rows = 36;
-  // Default fill is medium hill ('r') — the tier scatter and path carve
-  // overwrite as needed.
   const g = Array.from({ length: rows }, () => Array(cols).fill('r'));
 
   // Outer border walls.
   for (let x = 0; x < cols; x++) { g[0][x] = '#'; g[rows - 1][x] = '#'; }
   for (let y = 0; y < rows; y++) { g[y][0] = '#'; g[y][cols - 1] = '#'; }
 
-  // Black Gate iron + opening — rows 0-2. A single wide threshold at
-  // cols 10-14 reads as the open gate looking into Mordor.
-  const openStart = 10, openEnd = 14;
+  // Black Gate iron + opening — rows 0-2. The opening at cols 11-13 aligns
+  // with where the path's final segment reaches the threshold, so the column
+  // reads as marching straight into Mordor.
+  const openStart = 11, openEnd = 13;
   for (let y = 0; y <= 2; y++) {
     for (let x = 1; x < cols - 1; x++) {
       g[y][x] = (x >= openStart && x <= openEnd) ? 'o' : 'G';
     }
   }
 
-  // Tier scatter — uneven distribution skewed toward medium hill, with
-  // smaller pockets of fast and slow. NO impassable in the scatter;
-  // impassable rock is placed only as the deliberate barrier lines below
-  // so each hill band has exactly one partition the path must breach.
-  for (let y = 4; y < rows - 1; y++) {
+  // Tier scatter — uneven distribution across all hill tiles. Skewed toward
+  // medium, with smaller pockets of fast and slow.
+  for (let y = 3; y < rows - 1; y++) {
     for (let x = 1; x < cols - 1; x++) {
       if (g[y][x] !== 'r') continue;
       const h = (x * 73 + y * 31) % 20;
       if (h < 3) g[y][x] = 'q';        // 15% fast
-      else if (h < 15) g[y][x] = 'r';  // 60% medium (unchanged)
+      else if (h < 15) g[y][x] = 'r';  // 60% medium
       else g[y][x] = 'p';              // 25% slow
     }
   }
 
-  // Impassable barrier lines — one per hill band, spanning the full
-  // playable width (cols 1..cols-2). The path carve below will punch a
-  // single 2-wide crossing through each barrier where its segment passes,
-  // and the rest stays as impassable rock. Net effect: every hill band is
-  // partitioned into "above-barrier" and "below-barrier" subregions, and
-  // Frodo can only get from one to the other by stepping back onto the
-  // path. Rows chosen to fall cleanly between path-segment apexes:
-  //   row 25 — between seg 1 (~row 33→28) and seg 2 (~row 28→20)
-  //   row 16 — between seg 2 (~row 28→20) and seg 3 (~row 20→12)
-  //   row 9  — between seg 3 (~row 20→12) and seg 4 (~row 12→3)
-  const barrierRows = [25, 16, 9];
-  for (const by of barrierRows) {
-    for (let x = 1; x < cols - 1; x++) g[by][x] = 'X';
-  }
-
-  // Snake path — apexes pushed all the way to the map edges (cols 1 and 22)
-  // so a 2-wide carve at each apex spans cols 1-2 or 22-23, leaving zero
-  // hill tiles between the path and the wall. That guarantees Frodo can't
-  // sneak around an apex through hills; he must walk the path.
-  const carve = (x, y) => {
-    if (x <= 0 || x >= cols - 1 || y <= 0 || y >= rows - 1) return;
-    if (g[y][x] === '#' || g[y][x] === 'G' || g[y][x] === 'o') return;
-    g[y][x] = '.';
-  };
-  const carveBlock = (cx, cy, w = 2) => {
-    for (let dy = 0; dy < w; dy++) for (let dx = 0; dx < w; dx++) carve(cx + dx, cy + dy);
-  };
-  const pathPts = [
-    { x: 21, y: 33 },   // spawn alcove (bottom-right)
-    { x: 1,  y: 28 },   // first left curve — touches left wall
-    { x: 22, y: 20 },   // right curve   — touches right wall (brush covers col 23)
-    { x: 1,  y: 12 },   // second left curve — touches left wall
-    { x: 12, y: 6  },   // approach to gate centre
-    { x: 12, y: 3  },   // terminus just below the gate opening
-  ];
-  for (let i = 0; i < pathPts.length - 1; i++) {
-    let x = pathPts[i].x, y = pathPts[i].y;
-    const tx = pathPts[i + 1].x, ty = pathPts[i + 1].y;
-    carveBlock(x, y, 2);
-    let guard = 0;
-    while ((x !== tx || y !== ty) && guard++ < 400) {
-      const remX = Math.abs(tx - x);
-      const remY = Math.abs(ty - y);
-      if (remX >= remY && remX > 0) x += Math.sign(tx - x);
-      else y += Math.sign(ty - y);
-      carveBlock(x, y, 2);
+  // Impassable rocks scattered across the hills — tactical obstacles Frodo
+  // has to route around. Dense enough (~15%) that hill traversal is a real
+  // choice, but the path is always carved clear afterward. Spawn and
+  // lookout 2-tile radii stay open so the run never starts boxed-in.
+  for (let y = 3; y < rows - 1; y++) {
+    for (let x = 1; x < cols - 1; x++) {
+      if (g[y][x] !== 'q' && g[y][x] !== 'r' && g[y][x] !== 'p') continue;
+      if (Math.abs(x - 22) + Math.abs(y - 33) <= 2) continue;
+      if (Math.abs(x -  4) + Math.abs(y -  4) <= 2) continue;
+      const h = (x * 113 + y * 47) % 100;
+      if (h < 15) g[y][x] = 'X';
     }
   }
 
-  // Lookout reachability — clear any impassable rocks in a 2-tile radius
-  // around the lookout tile and demote to slow hill so Frodo can scramble
-  // off the path to reach it without hitting a dead end.
-  for (let dy = -2; dy <= 2; dy++) {
-    for (let dx = -2; dx <= 2; dx++) {
-      const lx = 16 + dx, ly = 4 + dy;
-      if (lx <= 0 || lx >= cols - 1 || ly <= 0 || ly >= rows - 1) continue;
-      if (g[ly][lx] === 'X') g[ly][lx] = 'p';
+  // Carve the 3-wide path. 3x3 block at each centerline tile gives a clean
+  // 3-tile-thick band on both vertical and horizontal segments, and smooth
+  // rounded inside corners at turns. Border walls / gate iron / opening
+  // tiles are preserved.
+  const carveBlock = (cx, cy) => {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const x = cx + dx, y = cy + dy;
+        if (x <= 0 || x >= cols - 1 || y <= 0 || y >= rows - 1) continue;
+        if (g[y][x] === '#' || g[y][x] === 'G' || g[y][x] === 'o') continue;
+        g[y][x] = '.';
+      }
     }
-  }
-  g[4][16] = 'L';
+  };
+  for (const t of BLACK_GATE_PATH_TILES) carveBlock(t.x, t.y);
 
-  // Spawn alcove — widen path terminus at bottom-right so Frodo, Sam, and
-  // Sméagol have breathing room and three distinct start tiles.
-  for (let y = 32; y <= 34; y++) {
-    for (let x = 20; x <= 22; x++) g[y][x] = '.';
-  }
-  g[33][21] = 'F';
-  g[33][20] = 's';
-  g[33][22] = 'm';
+  // Lookout — top-LEFT island, the farthest point from Frodo's bottom-right
+  // spawn. Reaching it requires all four path crossings.
+  g[4][4] = 'L';
+
+  // Spawn markers — Frodo, Sam, Sméagol on hill tiles in the bottom-right
+  // corner. F/s/m are walkable + register the spawn coords; parseFixedMaze
+  // also adds them to hillSpeed so they render as hill terrain.
+  g[33][22] = 'F';
+  g[33][21] = 's';
+  g[33][23] = 'm';
 
   return g.map(row => row.join(''));
 }
 const MAZE_BLACK_GATE = buildBlackGateLayout();
+
+// L6 Henneth Annûn — forest ambush. Frodo + Sam run north through Ithilien
+// while Faramir's rangers shoot from the bushes, panicked Haradrim flee /
+// chase, and two Oliphaunts trample lanes across the map. Map is 25×40,
+// scrolling vertically. Spawn bottom-center, Faramir's overlook top-center,
+// Ring pickup roughly halfway. Cover is two flavors:
+//   'c'  walkable bush — slows Frodo, blocks arrows, breaks Haradrim LOS.
+//   'O'  tree — impassable, blocks arrows, trampled into floor by Oliphaunts.
+function buildHennethAnnunLayout() {
+  const cols = 25, rows = 40;
+  const g = Array.from({ length: rows }, () => Array(cols).fill('.'));
+
+  // Border walls.
+  for (let x = 0; x < cols; x++) { g[0][x] = '#'; g[rows - 1][x] = '#'; }
+  for (let y = 0; y < rows; y++) { g[y][0] = '#'; g[y][cols - 1] = '#'; }
+
+  // Procedural scatter of trees + bushes + impassable rocks through the
+  // middle band. Math.random per tile (re-rolled per page load) so clusters
+  // of the same type can form — adjacent trees, bush clumps, rock piles all
+  // valid. Densities: ~14% trees, ~20% bushes, ~8% impassable rocks.
+  for (let y = 4; y < rows - 5; y++) {
+    for (let x = 1; x < cols - 1; x++) {
+      const h = Math.random();
+      if (h < 0.14) g[y][x] = 'O';
+      else if (h < 0.34) g[y][x] = 'c';
+      else if (h < 0.42) g[y][x] = 'X';
+    }
+  }
+
+  // Bottom 4 playable rows — bushy with open lanes so the player can pick
+  // a route out of the spawn pocket. Trees + rocks are sparse here (much
+  // less than in the middle band) so neither side is walled off. Bushes
+  // still dominate, giving cover wherever they choose to step.
+  for (let y = rows - 5; y < rows - 1; y++) {
+    for (let x = 1; x < cols - 1; x++) {
+      const h = Math.random();
+      if (h < 0.08) g[y][x] = 'O';      // ~8% trees
+      else if (h < 0.50) g[y][x] = 'c'; // ~42% bushes
+      else if (h < 0.55) g[y][x] = 'X'; // ~5% rocks
+      // else: open floor (~45%)
+    }
+  }
+
+  // Faramir's overlook — open clearing framed by trees at the top of the map.
+  const goalX = 12, goalY = 2;
+  for (let dx = -3; dx <= 3; dx++) {
+    if (Math.abs(dx) >= 2) g[1][goalX + dx] = 'O';
+  }
+  g[3][goalX - 3] = 'O'; g[3][goalX + 3] = 'O';
+  g[goalY][goalX] = '>';
+
+  // Ring pickup — roughly halfway up, in a small clearing so it's spottable.
+  const ringX = 12, ringY = 20;
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const x = ringX + dx, y = ringY + dy;
+      if (g[y][x] === 'O' || g[y][x] === 'c') g[y][x] = '.';
+    }
+  }
+  g[ringY][ringX] = 'R';
+
+  // Spawn area — clear a 5×5 footprint AND make it a bush patch so Frodo +
+  // Sam start standing in cover. Trees / rocks rolled by the scatter get
+  // overwritten with bushes; Frodo and Sam are placed in the middle.
+  const spawnX = 12, spawnY = 37;
+  for (let dy = -2; dy <= 2; dy++) {
+    for (let dx = -2; dx <= 2; dx++) {
+      const x = spawnX + dx, y = spawnY + dy;
+      if (y > 0 && y < rows - 1 && x > 0 && x < cols - 1) {
+        g[y][x] = 'c';
+      }
+    }
+  }
+  // Frodo and Sam markers — parser flags them as walkable spawn tiles; we
+  // augment them as bushes in startForestLevel so the hide check works.
+  g[spawnY][spawnX] = 'F';
+  g[spawnY][spawnX - 1] = 's';
+
+  return g.map(row => row.join(''));
+}
+const MAZE_HENNETH_ANNUN = buildHennethAnnunLayout();
 
 // Sméagol's scripted guide-path waypoints (passive mode). He BFSes from one
 // waypoint to the next, advancing the index when reached. Anchors are kept
@@ -619,6 +717,7 @@ const LEVELS = [
     name: 'Strider',
     subtitle: "Balin's Tomb",
     blurb: "The fellowship is trapped in the Chamber of Mazarbul. Survive sixty seconds. Goblins pour in from the south door — ten at the start and another every second. The fellowship hold the line.",
+    winCondition: 'Survive for 60 seconds.',
     maze: MAZE_BALINS_TOMB,
     theme: 'tomb',
     mode: 'survival',
@@ -701,6 +800,7 @@ const LEVELS = [
     name: 'Gandalf',
     subtitle: 'The Bridge of Khazad-dûm',
     blurb: "A Balrog awakens in the deep. Race across the bridge before the dark fire catches you. Falling into the chasm is death.",
+    winCondition: 'Reach the other end of the bridge.',
     maze: MAZE_KHAZAD_DUM,
     theme: 'bridge',
     mode: 'race',
@@ -767,6 +867,7 @@ const LEVELS = [
     name: 'Boromir',
     subtitle: 'Amon Hen — the Fall of Lurtz',
     blurb: "Boromir hunts you, mad for the Ring. Gather lembas for the long road ahead — without enough, Frodo will starve and the boats won't take him. Taking the Ring summons the uruk-hai; Boromir will pause in horror, but only for a moment.",
+    winCondition: 'Get to the boats — after collecting enough lembas for the trip.',
     maze: MAZE_AMON_HEN,
     theme: 'forest',
     mode: 'chase',
@@ -840,6 +941,7 @@ const LEVELS = [
     name: 'The Dead Marshes',
     subtitle: 'Level 4 — Gollum guides',
     blurb: "Sméagol leads you through the marshes. Sam follows close behind — don't leave him in the bog. Dead faces watch from the corpse-pools, will-o'-the-wisps flare on the wind, and the peat sinks under your feet. Reach the far edge. Trust the guide — but not always.",
+    winCondition: "Get to the other end of the swamp.\nDon't get caught by the Witch-king!",
     maze: MAZE_DEAD_MARSHES,
     theme: 'marsh',
     mode: 'marsh',
@@ -895,36 +997,109 @@ const LEVELS = [
   {
     name: 'The Black Gate',
     subtitle: 'Level 5 — Morannon',
-    blurb: "Follow the snaking path beneath the Black Gate. The Haradrim march along it in a steady column — duck onto the rocky hills to let them pass, then dart back. Touch the lookout to flip the level, and run the path home before they catch you.",
+    blurb: "Sméagol leads through the rocky hills below the Black Gate, Sam at Frodo's heels. The elven cloaks Galadriel gave the fellowship blend with the pale stone — stand still on the light rocks to vanish. The Haradrim march in ranks of three; if your footsteps loose a pebble onto the road as they pass, one will break off to hunt you.",
+    winCondition: 'Get to the lookout — and back to your start position.\nHide on the rocks 🪨 when the Haradrim suspect movement.',
+    lembasCount: 8,
     maze: MAZE_BLACK_GATE,
     theme: 'gate',
     mode: 'gate',
     cols: 25,
     rows: 36,
     viewportRows: 22,
-    spawnTile: { x: 21, y: 33 },
-    samSpawnTile: { x: 20, y: 33 },
-    smeagolSpawnTile: { x: 22, y: 33 },
-    // Lookout trigger — on a hill tile beside the gate, deliberately off
-    // the marching column's route so Frodo must step onto slow terrain to
-    // touch it.
-    lookoutTile: { x: 16, y: 4 },
-    // Hill movement is now per-tile (see hillSpeed Map populated from the
-    // 'q' / 'r' / 'p' chars in the layout). No single multiplier.
-    // Pacing for the marching Haradrim column (one tile per stepMs, spaced
-    // marchSpacingTiles apart). Return-leg tightens to marchReturnSpacing.
+    spawnTile: { x: 22, y: 33 },
+    samSpawnTile: { x: 21, y: 33 },
+    smeagolSpawnTile: { x: 23, y: 33 },
+    // Lookout — top-left rocky perch, away from the spawn so Frodo has to
+    // cross every barrier (via the path) to reach it.
+    lookoutTile: { x: 4, y: 4 },
+    // Marching column pacing. One tile per marchStepMs; a fresh rank-of-3
+    // spawns every marchStepMs * marchSpacingTiles (gives Frodo a window
+    // between ranks to dash across the path).
     marchStepMs: 700,
-    marchSpacingTiles: 4,
+    marchSpacingTiles: 3,
     marchReturnSpacingTiles: 2,
-    // Pebble mechanic — when Frodo enters a hill tile, occasionally a
-    // pebble skitters down onto the nearest path tile. Hitting a Haradrim
-    // pulls him off patrol into a hill-wander state.
-    pebbleDropChance: 0.25,   // chance per hill-step
-    pebbleSpeed: 4,
+    // Pebble mechanic. Each new hill tile Frodo enters rolls pebbleDropChance
+    // to drop a pebble onto the nearest path tile. The pebble skitters for
+    // pebbleMoveMs; if any Haradrim rank crosses while it's still moving, a
+    // flank detaches as an investigator. Otherwise it just decays.
+    pebbleDropChance: 0.30,
+    pebbleMoveMs: 1500,
+    pebbleLifetimeMs: 6000,
+    // Footprint penalty for using the road. Every new path tile Frodo steps
+    // onto rolls pathFootprintChance to drop a pebble AT that tile — so
+    // walking the road risks a pebble under the next passing rank.
+    pathFootprintChance: 0.60,
+    // Forward sight cone — each rank looks coneDepth tiles ahead. If Frodo
+    // is on a path tile inside any rank's cone, that rank detaches an
+    // investigator instantly. Hill cover (off the path) is safe.
+    haradrimConeDepth: 3,
+    // Investigator behaviour — BFSes toward Frodo, then searches for him.
+    investigatorSpeedMul: 1.1,   // slightly faster than the rank he came from
+    investigatorSearchMs: 3000,
+    investigatorSightTiles: 2,
+    // Hide / elven cloak — stand still on a 'q' (fast/lightest) tile for at
+    // least hideDelayMs and Frodo's sprite tints to match the rock.
+    hideDelayMs: 333,
     enemyType: 'haradrim',
     hasGollum: false,
   },
-  { name: 'Pelennor Fields',   subtitle: 'Level 6', blurb: '(coming soon)', enemyType: 'orc', enemyCount: 5, enemySpeed: 1.7, lembasCount: 8, gollumSpeed: 1.7, hasGollum: true },
+  {
+    name: 'Henneth Annûn',
+    subtitle: 'Level 6 — Faramir',
+    blurb: "The Haradrim are ambushed in the woods of Ithilien. Gondor's arrows fly from the bushes, Oliphaunts trample lanes through the trees, and panicked southerners run wild. Reach Faramir's overlook with Sam alive — every threat is telegraphed, but the chaos overlaps. Pick your lanes.",
+    winCondition: "Get to the safety of Faramir's Ridge!\nHide in bushes to break Haradrim line of sight.",
+    mode: 'forest',
+    maze: MAZE_HENNETH_ANNUN,
+    cols: 25,
+    rows: 40,
+    viewportCols: 25,
+    viewportRows: 22,
+    theme: 'forest',
+    spawnTile:    { x: 12, y: 37 },
+    samSpawnTile: { x: 11, y: 37 },
+    goalTile:     { x: 12, y:  2 },
+    ringTile:     { x: 12, y: 20 },
+    // Movement tunables.
+    samSpeed: SPEED_FRODO,            // Sam keeps pace on the trail
+    bushSpeedMul: 0.7,                // Frodo slows on bush tiles
+    forestHideDelayMs: 333,           // dwell time on a bush before camo kicks in
+    // Arrow lane tunables. Every bush is an equal arrow source. One arrow
+    // spawns every arrowIntervalMs from a random bush, so the total
+    // arrow rate is 1000 / arrowIntervalMs per second.
+    arrowIntervalMs: 20,              // ~50 arrows/sec from across all bushes
+    arrowTelegraphMs: 600,            // dodge window
+    arrowFlightMs: 200,               // flight duration end-to-end
+    arrowMinLen: 6,
+    arrowMaxLen: 10,
+    // Wild Haradrim tunables — quadrupled density, proximity-only chase, and
+    // half the previous foot speed so Frodo can outpace them on open floor.
+    // Chase triggers on pure Chebyshev distance (no LOS gating); Frodo
+    // standing inside a bush stays invisible even at 1 tile away.
+    wildHaradrimMin: 16,
+    wildHaradrimMax: 24,
+    wildHaradrimSpeed: SPEED_FRODO * 0.425,
+    wildHaradrimChaseMs: 2000,
+    wildHaradrimSightTiles: 4,
+    wildHaradrimFlipMsMin: 500,
+    wildHaradrimFlipMsMax: 1500,
+    // Oliphaunt tunables.
+    oliphauntCount: 2,
+    oliphauntSpeedMul: 0.25,
+    oliphauntArrowHits: 3,
+    oliphauntDustTiles: 2,
+    // Charging Oliphaunt — spawned the first time Frodo crosses into the
+    // upper 2/3 of the map. Same plodding speed as ambient ones (no longer
+    // a sprint); still tougher (4 HP) and drops a flush of Haradrim on death.
+    chargeOliphauntSpeedMul: 0.35,
+    chargeOliphauntArrowHits: 4,
+    chargeOliphauntDeathHaradrim: 5,
+    // Impassable rock density (procedural scatter in buildHennethAnnunLayout).
+    forestRockChance: 6,              // % per eligible tile
+    // Ring panic-button tunables.
+    ringDurationMs: 3000,
+    enemyType: 'haradrim',
+    hasGollum: false,
+  },
   { name: "Shelob's Lair",     subtitle: 'Level 7', blurb: '(coming soon)', enemyType: 'orc', enemyCount: 5, enemySpeed: 1.7, lembasCount: 9, gollumSpeed: 1.7, hasGollum: true },
   { name: 'Mordor',            subtitle: 'Level 8', blurb: '(coming soon)', enemyType: 'orc', enemyCount: 6, enemySpeed: 1.8, lembasCount: 9, gollumSpeed: 1.8, hasGollum: true },
   { name: 'Mount Doom',        subtitle: 'Level 9', blurb: '(coming soon)', enemyType: 'orc', enemyCount: 6, enemySpeed: 1.8, lembasCount: 10, gollumSpeed: 1.9, hasGollum: true },
@@ -1155,6 +1330,24 @@ const SPR_LURTZ = [
   '..BB.BB.BB..',
 ];
 
+// Haradrim — Southerners of Harad. Red robe + crimson turban, dark mustache.
+// Reuses Boromir's red palette ('m'/'M') but on the head as well as the body,
+// which reads visually distinct from Boromir's brown-haired silhouette.
+const SPR_HARADRIM = [
+  '............',
+  '..mmmmmmmm..',
+  '.mMMMMMMMMm.',
+  '.mMhMMMMhMm.',
+  '.MffffffffM.',
+  '.MfkfffffkM.',
+  '.MffffffffM.',
+  '.MfffhhfffM.',
+  '.mMMMMMMMMm.',
+  '.mMMmmmmMMm.',
+  '..mm....mm..',
+  '..BB....BB..',
+];
+
 // Tree — leafy canopy with brown trunk. One sprite per 'O' tile.
 const SPR_TREE = [
   '....EEEE....',
@@ -1190,6 +1383,32 @@ PALETTE['S'] = '#3a3a4a';  // aragorn cloak mid
 // Cave troll — dull greenish-gray hide, dark eyes.
 PALETTE['z'] = '#4a5448';  // troll hide dark
 PALETTE['Z'] = '#7a8470';  // troll hide light
+// Oliphaunt (L6) — heavy gray pachyderm with ivory tusks.
+PALETTE['i'] = '#5a5448';  // oliphaunt hide dark
+PALETTE['W'] = '#8a8478';  // oliphaunt hide highlight
+
+// Oliphaunt — drawn at 3× tile scale so the 12×12 source occupies the entity's
+// 3×3 tile footprint. Wooden howdah strapped to its back with two Haradrim
+// riders visible (heads + red sashes). Heavy body, long tusks below, four
+// columnar legs, trunk curled down so the silhouette reads even at speed.
+//   H = brown wood (howdah frame)        q = darker wood (posts / base)
+//   m = red Haradrim sash / cloth        f = Haradrim face skin
+//   i = elephant hide dark               W = elephant hide highlight
+//   w = ivory tusk                       k = eye
+const SPR_OLIPHAUNT = [
+  '...HHHHHHHH.',
+  '..qffqqqqffq',
+  '..qmmqqqqmmq',
+  '..HqqqqqqqqH',
+  '..iWWWWWWWWi',
+  '.iWWkWWWWkWi',
+  '.iWWWWWWWWWi',
+  '.iiWWWWWWWii',
+  '.iiiwiiiwiii',
+  '.ii.i..i.ii.',
+  '.ii.i..i.ii.',
+  '.ii.i..i.ii.',
+];
 
 // Cave troll — bigger render than other sprites (drawn at 1.6x). Hulking
 // silhouette with a heavy chained collar.
@@ -1326,10 +1545,40 @@ function makeSprite(rows, scale = TILE / 12) {
   return c;
 }
 
+// Flood-fill an existing sprite's silhouette with a single colour. Used for
+// L5 elven-cloak camouflage — Frodo's hidden sprite reads as the rock he's
+// pressed against, not just a faded version of himself. `tintAlpha < 1`
+// blends the tint with the original (partial camo).
+function makeTintedSprite(src, color, tintAlpha = 1) {
+  const c = document.createElement('canvas');
+  c.width = src.width; c.height = src.height;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  g.drawImage(src, 0, 0);
+  g.globalCompositeOperation = 'source-atop';
+  g.globalAlpha = tintAlpha;
+  g.fillStyle = color;
+  g.fillRect(0, 0, c.width, c.height);
+  g.globalAlpha = 1;
+  return c;
+}
+
 const SPRITES = {};
 function buildSprites() {
   SPRITES.frodo = makeSprite(SPR_FRODO);
+  // L5 — elven-cloak hide sprite, flat-filled with the lightest hill tier's
+  // mid colour so Frodo blends into the 'q' tile he's standing on.
+  SPRITES.frodoHidden = makeTintedSprite(SPRITES.frodo, '#564838');
+  // L6 — bush-hide tint for Frodo and Sam. Standing on a forest bush for
+  // forestHideDelayMs gives a 50% green blend (Green); ON a bush but still
+  // in transit (less than hide delay) shows a fainter 25% blend (Light) so
+  // the player can see "you're slipping into cover" the moment they step
+  // onto a bush, without the sprite ever becoming a flat green silhouette.
+  SPRITES.frodoGreen = makeTintedSprite(SPRITES.frodo, '#3a6a32', 0.5);
+  SPRITES.frodoLightGreen = makeTintedSprite(SPRITES.frodo, '#3a6a32', 0.25);
   SPRITES.sam = makeSprite(SPR_SAM);
+  SPRITES.samGreen = makeTintedSprite(SPRITES.sam, '#3a6a32', 0.5);
+  SPRITES.samLightGreen = makeTintedSprite(SPRITES.sam, '#3a6a32', 0.25);
   SPRITES.orc = makeSprite(SPR_ORC);
   SPRITES.goblin = makeSprite(SPR_GOBLIN);
   SPRITES.gollum = makeSprite(SPR_GOLLUM);
@@ -1337,6 +1586,10 @@ function buildSprites() {
   SPRITES.boromir = makeSprite(SPR_BOROMIR);
   SPRITES.uruk = makeSprite(SPR_URUK);
   SPRITES.lurtz = makeSprite(SPR_LURTZ);
+  SPRITES.haradrim = makeSprite(SPR_HARADRIM);
+  // Oliphaunt — rendered at 3× tile scale so the 12×12 source fills a
+  // 3×3 tile footprint. Drawn centered on the entity's pixel position.
+  SPRITES.oliphaunt = makeSprite(SPR_OLIPHAUNT, TILE / 4);
   SPRITES.tree = makeSprite(SPR_TREE);
   SPRITES.ring = makeSprite(SPR_RING);
   SPRITES.lembas = makeSprite(SPR_LEMBAS);
@@ -1470,6 +1723,29 @@ const game = {
   ringActiveUntil: 0,
   player: null,
   orcs: [],
+  haradrim: [],         // L5 Black Gate — marching column of southerners following the path centerline
+  nextHaradrimSpawnMs: 0, // ms timestamp for next column drip
+  gatePhase: 'outbound', // L5 — 'outbound' (head for lookout) or 'return' (run home to win)
+  gatePendingBubble: null, // L5 — queued second-bubble (text, notBefore ms)
+  // L5 Sméagol return-leg sub-state machine. null during outbound.
+  // On lookout-flip → 'wait-frodo' (Sméagol stands still on the lookout).
+  // First time Frodo moves → 'wait-timer' (begins 2-second grace).
+  // Timer expires → 'follow' (Sam-style trail-walk hugged to Frodo).
+  smeagolReturnSubPhase: null,
+  smeagolReturnDelayUntil: 0,
+  smeagolTrailIdx: 0,
+  // L5 pebble + investigator system. pebbles is a live list of
+  // {tx, ty, droppedAt, moveUntil, expireAt}. haradrimInvestigators is a
+  // separate entity list (one Haradrim that detached from a rank to hunt).
+  pebbles: [],
+  haradrimInvestigators: [],
+  // ms timestamp Frodo last entered a new tile. now - this >= hideDelayMs
+  // AND on a 'q' (fast) tile → elven-cloak camouflage.
+  frodoLastMoveMs: 0,
+  // L5 death animation — when a Haradrim kills Frodo, freeze the level for
+  // a beat (500ms) before resetPositions kicks in. game.state goes to
+  // 'dying' for the duration; everything pauses, Frodo + Sam render dimmed.
+  deathFreezeUntilMs: 0,
   fellowship: [],       // L1 chaos-spike allies (per-role AI in Fellow class)
   arrows: [],           // L1 legolas projectiles
   troll: null,          // L1 boss cave troll (BFS-chase Frodo)
@@ -1732,6 +2008,210 @@ class Orc extends Entity {
       if (r <= 0) { this.nextDir = candidates[i]; return; }
     }
     this.nextDir = candidates[candidates.length - 1];
+  }
+}
+
+// L5 Black Gate marcher — represents a RANK of three Haradrim marching
+// abreast. The Entity's own (x, y) is the rank's centre/lead position; the
+// two flanks are drawn perpendicular to the current facing, and collision
+// is checked against all three tiles. Following the path is the same simple
+// next-tile lookup as before — flanks just inherit the lead's motion.
+class Haradrim extends Entity {
+  constructor(tx, ty, speed) {
+    super(tx, ty, speed, SPRITES.haradrim);
+    // Last non-zero march direction. Drives the perpendicular axis used to
+    // place the flanks. Defaults to up so a freshly spawned rank still draws
+    // its flanks left/right before its first AI tick.
+    this.facing = { x: 0, y: -1 };
+    // 'right' or 'left' if a flank has detached as an investigator; null
+    // otherwise. Sides are relative to march direction (right of march =
+    // +perpendicular).
+    this.detachedSide = null;
+  }
+  ai() {
+    if (!this.atCenter()) return;
+    const next = BLACK_GATE_NEXT_ON_PATH.get(`${this.tx},${this.ty}`);
+    if (!next) {
+      this.nextDir = { x: 0, y: 0 };
+      return;
+    }
+    const dx = next.x - this.tx, dy = next.y - this.ty;
+    this.nextDir = { x: dx, y: dy };
+    if (dx !== 0 || dy !== 0) this.facing = { x: dx, y: dy };
+  }
+  // Perpendicular to current facing — defines the flank axis. (-fy, fx) is
+  // "right of march"; the flanks live at ±perp from the lead tile/pixel.
+  perpendicular() {
+    return { x: -this.facing.y, y: this.facing.x };
+  }
+  // The two flank tiles, in order [right-of-march, left-of-march]. Used by
+  // collision and the pebble-cross check. A detached side's tile is still
+  // included here — Frodo's collision shouldn't change just because the
+  // sprite has stepped away.
+  flankTiles() {
+    const p = this.perpendicular();
+    return [
+      { x: this.tx + p.x, y: this.ty + p.y },  // right of march
+      { x: this.tx - p.x, y: this.ty - p.y },  // left of march
+    ];
+  }
+  draw(ctx, ghosted = false) {
+    const drawX = Math.round(this.x - TILE / 2);
+    const drawY = Math.round(this.y - TILE / 2);
+    const p = this.perpendicular();
+    if (ghosted) ctx.globalAlpha = 0.35;
+    ctx.drawImage(this.sprite, drawX, drawY);
+    if (this.detachedSide !== 'right') {
+      ctx.drawImage(this.sprite, drawX + p.x * TILE, drawY + p.y * TILE);
+    }
+    if (this.detachedSide !== 'left') {
+      ctx.drawImage(this.sprite, drawX - p.x * TILE, drawY - p.y * TILE);
+    }
+    if (ghosted) ctx.globalAlpha = 1;
+  }
+}
+
+// L6 — panicked Haradrim in Henneth Annûn. Default: random walk, re-rolling
+// direction every 500-1500 ms. If he spots Frodo on open floor (clear LOS,
+// within sight tiles), enters chase for ~2 s (BFS toward Frodo). Touch = death
+// for Frodo / Sam. Dies to arrows + Oliphaunt trample.
+class WildHaradrim extends Entity {
+  constructor(tx, ty, speed) {
+    super(tx, ty, speed, SPRITES.haradrim);
+    this.chaseUntil = 0;
+    this.nextFlipMs = 0;
+    this.alive = true;
+  }
+  ai(maze, frodoTx, frodoTy, hasLOS, lvl, now) {
+    // Re-evaluate at every tile center — NO once-per-tile guard. Wild
+    // Haradrim should never stand still, even if cornered. They panic.
+    if (!this.atCenter()) return;
+
+    // A bush tile where Frodo or Sam is currently hiding is a no-go. They
+    // can't see what's in there, and the player should be able to count
+    // on cover. Computed each frame in the forest tick.
+    const isNoGo = (x, y) =>
+      game.hiddenBushTiles && game.hiddenBushTiles.has(`${x},${y}`);
+
+    if (hasLOS) {
+      this.chaseUntil = now + (lvl.wildHaradrimChaseMs || 2000);
+    }
+
+    // If Frodo's tile is itself a hidden-bush no-go, abort the chase —
+    // bfsNextStep has a goal-exception that would let them step onto the
+    // blocked goal tile. Suppressing chase here drops them into random
+    // walk (with the same isNoGo filter), which routes them around the
+    // bush instead of into it. Mid-chase Haradrim immediately give up
+    // the moment Frodo finishes the hide dwell.
+    const frodoNoGo = isNoGo(frodoTx, frodoTy);
+    if (!frodoNoGo && now < this.chaseUntil) {
+      const next = bfsNextStep(
+        maze, this.tx, this.ty, frodoTx, frodoTy,
+        (x, y) => isNoGo(x, y),
+      );
+      if (next) {
+        this.nextDir = { x: next.x - this.tx, y: next.y - this.ty };
+        return;
+      }
+      // BFS failed (Frodo unreachable) — fall through to random walk so
+      // they don't freeze waiting for a path that never opens.
+    }
+
+    // Random walk — pick a fresh direction on flip-timer expiry OR whenever
+    // the current dir is blocked (e.g. they just walked into a tree, or the
+    // tile ahead just became a hidden-bush no-go).
+    const dirBlocked = !this.canMove(this.dir, maze) ||
+      isNoGo(this.tx + this.dir.x, this.ty + this.dir.y);
+    if (now >= this.nextFlipMs || dirBlocked) {
+      const choices = DIR_LIST.filter(d =>
+        this.canMove(d, maze) && !isNoGo(this.tx + d.x, this.ty + d.y));
+      if (choices.length > 0) {
+        this.nextDir = choices[Math.floor(Math.random() * choices.length)];
+      } else {
+        // Fully boxed in — pick any maze-walkable direction (ignoring the
+        // hidden-bush exclusion) so step() retries next frame as the maze
+        // changes (Oliphaunt trample, hide ends, etc.).
+        const wallChoices = DIR_LIST.filter(d => this.canMove(d, maze));
+        this.nextDir = wallChoices.length > 0
+          ? wallChoices[Math.floor(Math.random() * wallChoices.length)]
+          : DIR_LIST[Math.floor(Math.random() * DIR_LIST.length)];
+      }
+      const min = lvl.wildHaradrimFlipMsMin || 500;
+      const max = lvl.wildHaradrimFlipMsMax || 1500;
+      this.nextFlipMs = now + min + Math.random() * (max - min);
+    }
+  }
+}
+
+// L6 — Oliphaunt. 3×3 collision footprint, slow speed, walks in a straight
+// line until it leaves the map. Tramples trees into floor. Squashes Haradrim
+// and kills Frodo/Sam on contact with any of the 9 footprint tiles. Takes 3
+// arrow hits to kill. Sprite is 108×108 (TILE*3) so it visually fills the
+// footprint.
+class Oliphaunt {
+  constructor(tx, ty, dir, speed, opts = {}) {
+    this.x = tx * TILE + TILE / 2;
+    this.y = ty * TILE + TILE / 2;
+    this.dir = { x: dir.x, y: dir.y };
+    this.speed = speed;
+    this.hp = opts.hp || 3;
+    this.charging = !!opts.charging;  // Marks the "bear-down" variant; on death
+    this.alive = true;                // spawns a flush of Haradrim.
+    this.lastTrampleTile = { x: -1, y: -1 };
+  }
+  get tx() { return Math.floor(this.x / TILE); }
+  get ty() { return Math.floor(this.y / TILE); }
+  // 9 tiles in the 3×3 footprint centered on (tx, ty).
+  footprint() {
+    const out = [];
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        out.push({ x: this.tx + dx, y: this.ty + dy });
+      }
+    }
+    return out;
+  }
+  // The 3-wide leading edge two tiles ahead of center — dust telegraph tiles.
+  dustRow() {
+    const fx = this.dir.x, fy = this.dir.y;
+    const out = [];
+    for (let w = -1; w <= 1; w++) {
+      out.push({
+        x: this.tx + fx * 2 + w * (-fy),
+        y: this.ty + fy * 2 + w * fx,
+      });
+    }
+    return out;
+  }
+  step(maze) {
+    if (!this.alive) return;
+    this.x += this.dir.x * this.speed;
+    this.y += this.dir.y * this.speed;
+    // Despawn once the 3-tile sprite is fully off the map (~2 tiles past the
+    // last walkable column/row).
+    const buffer = TILE * 2;
+    if (this.x < -buffer || this.y < -buffer ||
+        this.x > COLS * TILE + buffer || this.y > ROWS * TILE + buffer) {
+      this.alive = false;
+      return;
+    }
+    // Trample trees as the center advances onto new tiles. The 3×3 footprint
+    // means we want to flatten anything in the front row two tiles ahead.
+    const front = this.dustRow();
+    for (const t of front) {
+      if (t.x < 1 || t.y < 1 || t.x >= COLS - 1 || t.y >= ROWS - 1) continue;
+      if (game.treeTiles && game.treeTiles.has(`${t.x},${t.y}`)) {
+        // Convert tree wall into floor — Oliphaunt smashed through it.
+        game.treeTiles.delete(`${t.x},${t.y}`);
+        maze[t.y][t.x] = 0;
+      }
+    }
+  }
+  draw(ctx) {
+    const s = SPRITES.oliphaunt;
+    const drawX = Math.round(this.x - s.width / 2);
+    const drawY = Math.round(this.y - s.height / 2);
+    ctx.drawImage(s, drawX, drawY);
   }
 }
 
@@ -2255,6 +2735,10 @@ function parseFixedMaze(layout, opts = {}) {
   const lookoutTiles = new Set();
   const gateIronTiles = new Set();
   const openingTiles = new Set();
+  // L6 Henneth Annûn — walkable forest bushes ('c') slow Frodo, block
+  // arrows, and break Haradrim LOS. Ring pickup ('R') is just a marker tile.
+  const forestBushTiles = new Set();
+  let forestRingTile = null;
   let frodoSpawn = null;
   let samSpawn = null;
   let smeagolSpawn = null;
@@ -2268,11 +2752,15 @@ function parseFixedMaze(layout, opts = {}) {
   // 'X' (impassable rock) are walls; the rest are walkable hill tiers.
   const isGateWalkable = (c) =>
     c === 'q' || c === 'r' || c === 'p' || c === 'L';
+  // L6 forest walkable chars. 'c' = bush (walkable cover); 'R' = ring pickup.
+  // ('O' tree stays a wall via the catch-all below.)
+  const isForestWalkable = (c) => c === 'c' || c === 'R';
   for (let y = 0; y < ROWS && y < layout.length; y++) {
     const row = layout[y];
     for (let x = 0; x < COLS && x < row.length; x++) {
       const c = row[x];
-      if (c === '.' || c === '~' || c === 'B' || c === 'W' || isMarshWalkable(c) || isGateWalkable(c)) {
+      if (c === '.' || c === '~' || c === 'B' || c === 'W' ||
+          isMarshWalkable(c) || isGateWalkable(c) || isForestWalkable(c)) {
         m[y][x] = 0;
         if (c === '~') chasmTiles.add(`${x},${y}`);
         else if (c === 'B') bridgeTiles.add(`${x},${y}`);
@@ -2287,9 +2775,11 @@ function parseFixedMaze(layout, opts = {}) {
         else if (c === 'r') hillSpeed.set(`${x},${y}`, 0.5);
         else if (c === 'p') hillSpeed.set(`${x},${y}`, 0.25);
         else if (c === 'L') { lookoutTiles.add(`${x},${y}`); hillSpeed.set(`${x},${y}`, 0.5); }
-        else if (c === 'F') frodoSpawn = { x, y };
-        else if (c === 's') samSpawn = { x, y };
-        else if (c === 'm') smeagolSpawn = { x, y };
+        else if (c === 'F') { frodoSpawn = { x, y }; hillSpeed.set(`${x},${y}`, 0.5); }
+        else if (c === 's') { samSpawn = { x, y }; hillSpeed.set(`${x},${y}`, 0.5); }
+        else if (c === 'm') { smeagolSpawn = { x, y }; hillSpeed.set(`${x},${y}`, 0.5); }
+        else if (c === 'c') forestBushTiles.add(`${x},${y}`);
+        else if (c === 'R') forestRingTile = { x, y };
       } else {
         m[y][x] = 1;
         if (c === 'O') treeTiles.add(`${x},${y}`);
@@ -2347,6 +2837,7 @@ function parseFixedMaze(layout, opts = {}) {
         impassableHillTiles.delete(k);
         lookoutTiles.delete(k);
         openingTiles.delete(k);
+        forestBushTiles.delete(k);
       }
     }
   }
@@ -2357,6 +2848,7 @@ function parseFixedMaze(layout, opts = {}) {
     corpseFaceTiles, sinkingATiles, sinkingBTiles, flameTiles, goalTiles,
     hideBushTiles,
     hillSpeed, impassableHillTiles, lookoutTiles, gateIronTiles, openingTiles,
+    forestBushTiles, forestRingTile,
     frodoSpawn, samSpawn, smeagolSpawn,
   };
 }
@@ -2458,6 +2950,15 @@ function startLevel() {
   game.lookoutTiles = null;
   game.gateIronTiles = null;
   game.openingTiles = null;
+  // L6 Henneth Annûn — forest tile sets + live ambush state. Cleared every
+  // startLevel; populated by startForestLevel.
+  game.forestBushTiles = null;
+  game.forestArrows = [];           // {x1,y1,x2,y2, telegraphUntil, hitAt, expiresAt}
+  game.nextArrowAtMs = 0;
+  game.wildHaradrim = [];           // panicked Haradrim entities
+  game.nextWildHaradrimSpawnMs = 0;
+  game.oliphaunts = [];             // 3×3 trampling beasts
+  game.oliphauntCorpses = [];       // {x, y, expiresAt} — 3×3 wall-of-corpse for 2s
   // L4 Nazgûl sweep — armed on Ring grab. 'warning' shows the big text and
   // pulls Sméagol back to Frodo at 2x speed; 'sweep' streaks the fell beast
   // overhead and kills Frodo if he isn't on a hide-bush tile. Sweeps repeat
@@ -2474,6 +2975,17 @@ function startLevel() {
   game.corpseLingerSec = 0;
   game.samLeashStartedAt = 0;
   game.ghosts = [];
+  game.haradrim = [];
+  game.nextHaradrimSpawnMs = 0;
+  game.gatePhase = 'outbound';
+  game.gatePendingBubble = null;
+  game.smeagolReturnSubPhase = null;
+  game.smeagolReturnDelayUntil = 0;
+  game.smeagolTrailIdx = 0;
+  game.pebbles = [];
+  game.haradrimInvestigators = [];
+  game.frodoLastMoveMs = performance.now();
+  game.deathFreezeUntilMs = 0;
   game.fellowship = [];
   game.arrows = [];
   game.troll = null;
@@ -2509,11 +3021,21 @@ function startLevel() {
     startMarshLevel(level);
   } else if (game.mode === 'gate') {
     startGateLevel(level);
+  } else if (game.mode === 'forest') {
+    startForestLevel(level);
   } else {
     startClassicLevel(level);
   }
   updateCamera();
   game.state = 'playing';
+
+  // Win-condition intro — shown every time a level loads. Title block plus
+  // the per-level winCondition string. Click "Begin Journey" to play.
+  if (level.winCondition) {
+    game.state = 'level-intro';
+    const head = `Level ${game.level} — ${level.name}\n${level.subtitle || ''}`;
+    showMessage(`${head}\n\n${level.winCondition}`, 'Begin Journey');
+  }
 }
 
 // Scrolling camera. For axes where the world fits entirely in the viewport
@@ -2919,11 +3441,82 @@ function startMarshLevel(level) {
   }
 }
 
-// L5 Black Gate — minimal map-preview setup. Loads the maze, spawns Frodo
-// at the F marker, wires the new tile sets onto game state. Marching
-// Haradrim, spotted/chase, looming-gate parallax, and the lookout trigger
-// are wired in subsequent passes; for now this just lets the player walk
-// the geometry and verify the layout.
+// Scatter lembas + place the One Ring on the L5 Black Gate hills. Lembas go
+// on hill tiles only (path tiles are reserved for the Haradrim column); the
+// Ring lands on a far hill tile so it's an out-of-the-way grab rather than
+// a freebie next to spawn.
+function placeBlackGateLembasAndRing(level) {
+  const sp = level.spawnTile;
+  const lt = level.lookoutTile || { x: 4, y: 4 };
+  game.pellets = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+  const used = new Set([`${sp.x},${sp.y}`, `${lt.x},${lt.y}`]);
+
+  // Build the candidate pool: every hill tile (must be in hillSpeed map AND
+  // not the spawn / lookout). The marching path is excluded automatically
+  // because path '.' tiles don't appear in hillSpeed.
+  const hillTiles = [];
+  for (const [key, mul] of game.hillSpeed.entries()) {
+    if (used.has(key)) continue;
+    // Skip the lookout marker tile (it's in hillSpeed but reserved).
+    if (game.lookoutTiles && game.lookoutTiles.has(key)) continue;
+    const [x, y] = key.split(',').map(Number);
+    hillTiles.push({ x, y, key });
+    // Don't filter by hill tier — let lembas land on q/r/p alike.
+    void mul;
+  }
+  // Shuffle the pool so each attempt drops in a slightly different spread.
+  for (let i = hillTiles.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [hillTiles[i], hillTiles[j]] = [hillTiles[j], hillTiles[i]];
+  }
+
+  const target = level.lembasCount || 8;
+  let placed = 0;
+  for (const t of hillTiles) {
+    if (placed >= target) break;
+    // Bias toward far-from-spawn tiles for the first few, so the player has
+    // to actually traverse the path to collect them (Manhattan dist >= 6).
+    if (placed < 3 && Math.abs(t.x - sp.x) + Math.abs(t.y - sp.y) < 6) continue;
+    used.add(t.key);
+    game.pellets[t.y][t.x] = 1;
+    placed++;
+  }
+  // Top up if the bias rejected too many tiles.
+  for (const t of hillTiles) {
+    if (placed >= target) break;
+    if (used.has(t.key)) continue;
+    used.add(t.key);
+    game.pellets[t.y][t.x] = 1;
+    placed++;
+  }
+  game.pelletsRemaining = placed;
+
+  // Ring — one far hill tile, ideally in a different band from spawn so the
+  // player crosses the path at least once to grab it.
+  game.ringTile = null;
+  for (const t of hillTiles) {
+    if (used.has(t.key)) continue;
+    if (Math.abs(t.x - sp.x) + Math.abs(t.y - sp.y) < 12) continue;
+    game.ringTile = { x: t.x, y: t.y };
+    used.add(t.key);
+    break;
+  }
+  if (!game.ringTile) {
+    // Fallback: any free hill tile.
+    for (const t of hillTiles) {
+      if (used.has(t.key)) continue;
+      game.ringTile = { x: t.x, y: t.y };
+      break;
+    }
+  }
+  game.ringActiveUntil = 0;
+}
+
+// L5 Black Gate — Frodo on hills bottom-right, Sam at his heels (trail-follow,
+// same as L4), Sméagol leading the way (BFS toward the current goal — lookout
+// outbound, spawn on the return leg). Haradrim march single-file up the
+// winding centre path. Touching the lookout flips the level's gatePhase from
+// 'outbound' to 'return'; touching the spawn tile in 'return' wins.
 function startGateLevel(level) {
   const gen = parseFixedMaze(level.maze, { carveSpawnRoom: false });
   game.maze = gen.maze;
@@ -2936,14 +3529,318 @@ function startGateLevel(level) {
   game.lookoutTiles = gen.lookoutTiles;
   game.gateIronTiles = gen.gateIronTiles;
   game.openingTiles = gen.openingTiles;
-  // No pellets/ring/enemies in this preview pass.
+  game.orcs = [];
+  game.gollum = null;
+
+  // Frodo from the 'F' marker (falls back to config).
+  const sp = gen.frodoSpawn || level.spawnTile || { x: 22, y: 33 };
+  game.player = new Entity(sp.x, sp.y, SPEED_FRODO, SPRITES.frodo);
+
+  // Sam — same trail-follower he is in L4. He copies Frodo's footstep trail
+  // tile-for-tile, so he's never on the path unless Frodo just was.
+  const samT = gen.samSpawn || level.samSpawnTile || { x: 21, y: 33 };
+  game.sam = new Sam(samT.x, samT.y, SPEED_FRODO * 0.95);
+
+  // Sméagol — BFS leader. We reuse the generic Gollum class (BFS chaser)
+  // with the smeagol sprite; updated each frame to target the current goal.
+  const smT = gen.smeagolSpawn || level.smeagolSpawnTile || { x: 23, y: 33 };
+  game.smeagol = new Gollum(smT.x, smT.y, SPEED_FRODO * 0.9, SPRITES.smeagol);
+  // Keep gollumMode in the friendly default so the marsh-style sprite swap
+  // in the render path leaves the smeagol sprite in place.
+  game.gollumMode = 'smeagol';
+  game.gollumGuidePath = null;
+
+  // Outbound first — go touch the lookout. Flipped to 'return' on contact.
+  game.gatePhase = 'outbound';
+  game.gatePendingBubble = null;
+  game.smeagolReturnSubPhase = null;
+  game.smeagolReturnDelayUntil = 0;
+  game.smeagolTrailIdx = 0;
+
+  // Frodo trail for Sam's follow. Seed with his spawn tile so Sam knows
+  // where to start walking from on tick one.
+  game.frodoTrail = [{ x: sp.x, y: sp.y }];
+  game.samTrailIdx = 0;
+
+  // Lembas + ring scatter.
+  placeBlackGateLembasAndRing(level);
+
+  // Marching column. One Haradrim drips in every (marchStepMs *
+  // marchSpacingTiles) ms, walking the BLACK_GATE_PATH_TILES centerline.
+  // Pre-populate the path at level start so the road already reads "busy
+  // marching column" from frame zero (rather than ramping up as ranks
+  // drip in from the south).
+  game.haradrim = [];
+  game.haradrimSpeed = (TILE * 1000) / ((level.marchStepMs || 700) * 60);
+  prePopulateHaradrim(level);
+  const interval = (level.marchStepMs || 700) * (level.marchSpacingTiles || 4);
+  game.nextHaradrimSpawnMs = performance.now() + interval;
+
+  // Pebble + investigator state — fresh per attempt.
+  game.pebbles = [];
+  game.haradrimInvestigators = [];
+  game.frodoLastMoveMs = performance.now();
+}
+
+// Pre-populate the marching path with evenly-spaced ranks at level start
+// (and on death-reset), so the road already reads as a busy column instead
+// of empty until the drip timer catches up. Seeds each rank's facing from
+// the path so the flanks render the right way on frame zero.
+function prePopulateHaradrim(level) {
+  // Initial pre-pop is half the density of the live drip — the road
+  // starts visibly busy but with breathing room between ranks. The drip
+  // fills in over time at the tighter marchSpacingTiles cadence.
+  const spacing = (level.marchSpacingTiles || 4) * 2;
+  for (let i = 0; i < BLACK_GATE_PATH_TILES.length; i += spacing) {
+    const t = BLACK_GATE_PATH_TILES[i];
+    if (!t || game.maze[t.y][t.x] !== 0) continue;
+    const h = new Haradrim(t.x, t.y, game.haradrimSpeed);
+    const next = BLACK_GATE_NEXT_ON_PATH.get(`${t.x},${t.y}`);
+    if (next) {
+      const dx = next.x - t.x, dy = next.y - t.y;
+      if (dx !== 0 || dy !== 0) h.facing = { x: dx, y: dy };
+    }
+    game.haradrim.push(h);
+  }
+}
+
+// Spawn a single Haradrim at the path's bottom-left entry tile. The drip
+// timer in update() calls this every (marchStepMs * marchSpacingTiles) ms,
+// producing an evenly-spaced single-file column down the winding path.
+function spawnHaradrim(level) {
+  const speed = game.haradrimSpeed || (TILE * 1000) / ((level.marchStepMs || 700) * 60);
+  const start = BLACK_GATE_PATH_TILES[0];
+  if (!start || game.maze[start.y][start.x] !== 0) return;
+  game.haradrim.push(new Haradrim(start.x, start.y, speed));
+}
+
+// L6 Henneth Annûn — forest ambush. Frodo + Sam run north through a chaotic
+// ambush. Arrows telegraph from bush tiles, Oliphaunts trample lanes, wild
+// Haradrim panic and chase. Win: Frodo on the goal tile with Sam alive.
+function startForestLevel(level) {
+  const gen = parseFixedMaze(level.maze, {
+    carveSpawnRoom: false,
+    connectFrom: level.spawnTile,
+  });
+  game.maze = gen.maze;
+  game.treeTiles = gen.treeTiles;        // walls; can be trampled by Oliphaunts
+  game.forestBushTiles = gen.forestBushTiles;
+  game.impassableHillTiles = gen.impassableHillTiles; // 'X' rocks — reused render pass
+  game.goalTiles = gen.goalTiles;
+  // Snapshot of the original tree set so death-reset can rebuild trees that
+  // Oliphaunts trampled during the attempt. We clone the Set so subsequent
+  // mutations of game.treeTiles don't leak into the snapshot.
+  game.forestOriginalTrees = new Set(gen.treeTiles);
+  game.roomCenter = null;
+  game.doorTile = null;
+  game.doorClosed = false;
+  game.orcs = [];
+  game.gollum = null;
+  game.haradrim = [];
   game.pellets = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
   game.pelletsRemaining = 0;
-  game.ringTile = null;
-  game.ringActiveUntil = 0;
-  // Frodo spawn from the 'F' marker.
-  const sp = gen.frodoSpawn || level.spawnTile || { x: 12, y: 34 };
+
+  // Frodo + Sam.
+  const sp = gen.frodoSpawn || level.spawnTile;
   game.player = new Entity(sp.x, sp.y, SPEED_FRODO, SPRITES.frodo);
+  const ss = gen.samSpawn || level.samSpawnTile;
+  game.sam = new Sam(ss.x, ss.y, level.samSpeed || SPEED_FRODO);
+
+  // Spawn tiles are bushes (cover from frame one). The 'F'/'s' markers are
+  // walkable but the parser doesn't mark them as forestBushTiles — augment.
+  if (game.forestBushTiles) {
+    game.forestBushTiles.add(`${sp.x},${sp.y}`);
+    game.forestBushTiles.add(`${ss.x},${ss.y}`);
+  }
+
+  // Crossing trigger for the charging Oliphaunt — fires once per attempt
+  // when Frodo first enters the upper 2/3 of the map.
+  game.chargeOliphauntFired = false;
+  // Second trigger — fires once when Frodo crosses the map midpoint going
+  // up. Spawns two more charging Oliphaunts from the top.
+  game.midOliphauntsFired = false;
+  // Sam's last-move timestamp — mirrors game.frodoLastMoveMs. Used by the
+  // bush-hide check to gate the green-tint camo on a small dwell time.
+  game.samLastMoveMs = performance.now();
+  // Per-frame computed: bushes Frodo or Sam are currently hiding in. Wild
+  // Haradrim avoid these in both random walk and BFS chase.
+  game.hiddenBushTiles = new Set();
+  // Each Haradrim death increments this debt. The forest tick drains it by
+  // spawning replacements from the side edges (left/right cols 1..3 and
+  // COLS-4..COLS-2). The user-facing effect: kill one, two more swarm in.
+  game.wildHaradrimRespawnDebt = 0;
+
+  // Sam needs Frodo's trail to follow — seed with spawn tile.
+  game.frodoTrail = [{ x: sp.x, y: sp.y }];
+  game.samTrailIdx = 0;
+
+  // Ring pickup — single panic-button veil, ringTile from parser or config.
+  const rt = gen.forestRingTile || level.ringTile;
+  game.ringTile = rt ? { x: rt.x, y: rt.y } : null;
+  game.ringActiveUntil = 0;
+
+  // Live ambush state — fresh every attempt.
+  game.forestArrows = [];
+  game.nextArrowAtMs = performance.now() + (level.arrowIntervalMs || 1500);
+  game.wildHaradrim = [];
+  game.oliphaunts = [];
+  game.oliphauntCorpses = [];
+
+  // Seed initial wild Haradrim. Place at random open tiles in the upper 70%
+  // of the map (so they're already on the field when Frodo starts running).
+  const wildCount = level.wildHaradrimMin || 4;
+  for (let i = 0; i < wildCount; i++) {
+    const t = pickForestSpawnTile(sp, ROWS - 5);
+    if (!t) continue;
+    game.wildHaradrim.push(new WildHaradrim(t.x, t.y, level.wildHaradrimSpeed || SPEED_FRODO * 0.85));
+  }
+
+  // Seed initial Oliphaunts. They walk straight horizontal lines across the
+  // map at staggered heights — one near the top third, one near the middle.
+  const oliphauntPxSpeed = SPEED_FRODO * (level.oliphauntSpeedMul || 0.25);
+  spawnOliphaunt(level, 'east', 10, oliphauntPxSpeed);
+  spawnOliphaunt(level, 'west', 25, oliphauntPxSpeed);
+  game.nextOliphauntSpawnMs = performance.now() + 8000;
+}
+
+// Spawn one arrow from a given bush tile. Picks a random cardinal direction,
+// optionally excluding `avoidDir` so consecutive shots from the same source
+// don't repeat (prevents the "this bush fires the same lane over and over"
+// feel). Walks the lane until it hits a wall/bush/maxLen. Returns the
+// direction object the arrow used (caller stores it as the next `avoidDir`),
+// or null if the arrow couldn't be placed.
+function spawnForestArrowFrom(level, srcX, srcY, avoidDir) {
+  let dirs = [{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}];
+  if (avoidDir) {
+    const filtered = dirs.filter(d => d.x !== avoidDir.x || d.y !== avoidDir.y);
+    if (filtered.length > 0) dirs = filtered;
+  }
+  const dir = dirs[Math.floor(Math.random() * dirs.length)];
+  const minLen = level.arrowMinLen || 6;
+  const maxLen = level.arrowMaxLen || 10;
+  let len = 0;
+  // Arrows pierce bushes. Only maze walls (trees, rocks, borders) stop them.
+  for (let r = 1; r <= maxLen; r++) {
+    const tx = srcX + dir.x * r, ty = srcY + dir.y * r;
+    if (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) break;
+    if (game.maze[ty][tx] === 1) break;
+    len = r;
+  }
+  if (len < minLen) return null;
+  const now = performance.now();
+  const telegraphMs = level.arrowTelegraphMs || 600;
+  const flightMs = level.arrowFlightMs || 200;
+  game.forestArrows.push({
+    srcX, srcY,
+    dirX: dir.x, dirY: dir.y,
+    len,
+    createdAt: now,
+    flightStart: now + telegraphMs,
+    expireAt: now + telegraphMs + flightMs,
+    hitFrodo: false, hitSam: false,
+    haradrimHit: new Set(),
+    oliphauntHit: new Set(),
+  });
+  return dir;
+}
+
+// Pick a random walkable tile on the left or right edge of the map (cols
+// 1..3 or COLS-4..COLS-2). Used by the death-driven respawn so dead
+// Haradrim are replaced by fresh ones swarming in from the sides.
+function pickForestSideTile() {
+  const candidates = [];
+  const leftMax = 3, rightMin = COLS - 4;
+  for (let y = 1; y < ROWS - 1; y++) {
+    for (let x = 1; x <= leftMax; x++) {
+      if (game.maze[y][x] === 0) candidates.push({ x, y });
+    }
+    for (let x = rightMin; x < COLS - 1; x++) {
+      if (game.maze[y][x] === 0) candidates.push({ x, y });
+    }
+  }
+  if (candidates.length === 0) return null;
+  return candidates[Math.floor(Math.random() * candidates.length)];
+}
+
+// Pick a random walkable tile at least 6 tiles from `spawn` and above row
+// `maxY`. Used to seed wild Haradrim outside Frodo's immediate area.
+function pickForestSpawnTile(spawn, maxY) {
+  const candidates = [];
+  for (let y = 2; y < maxY; y++) {
+    for (let x = 1; x < COLS - 1; x++) {
+      if (game.maze[y][x] !== 0) continue;
+      if (game.forestBushTiles && game.forestBushTiles.has(`${x},${y}`)) continue;
+      if (game.goalTiles && game.goalTiles.has(`${x},${y}`)) continue;
+      const d = Math.abs(x - spawn.x) + Math.abs(y - spawn.y);
+      if (d < 6) continue;
+      candidates.push({ x, y });
+    }
+  }
+  if (candidates.length === 0) return null;
+  return candidates[Math.floor(Math.random() * candidates.length)];
+}
+
+// Spawn one Oliphaunt entering from a given map edge at the given row/col.
+// Direction is set so it walks straight across the map.
+function spawnOliphaunt(level, fromSide, lane, speed) {
+  let tx, ty, dir;
+  if (fromSide === 'east')      { tx = COLS + 1; ty = lane; dir = { x: -1, y: 0 }; }
+  else if (fromSide === 'west') { tx = -2;       ty = lane; dir = { x:  1, y: 0 }; }
+  else if (fromSide === 'north'){ tx = lane;     ty = -2;   dir = { x: 0, y:  1 }; }
+  else                          { tx = lane;     ty = ROWS + 1; dir = { x: 0, y: -1 }; }
+  game.oliphaunts.push(new Oliphaunt(tx, ty, dir, speed));
+}
+
+// Spawn the charging Oliphaunt — enters at the top of the map on Frodo's
+// current column, walks straight south. Bigger arrow-HP than the ambient
+// ones, and flagged so its death triggers the Haradrim flush.
+function spawnChargingOliphaunt(level) {
+  const col = Math.max(2, Math.min(COLS - 3, game.player.tx));
+  const speed = SPEED_FRODO * (level.chargeOliphauntSpeedMul || 0.6);
+  game.oliphaunts.push(new Oliphaunt(
+    col, -2, { x: 0, y: 1 }, speed,
+    { hp: level.chargeOliphauntArrowHits || 4, charging: true },
+  ));
+}
+
+// Mid-map trigger — spawn two charging Oliphaunts flanking Frodo's column
+// from the top, both walking south at him. Same charging flag so they
+// drop Haradrim on death. Spread is wide enough that the player can't dodge
+// both with a single sidestep.
+function spawnTwoChargingOliphauntsFromTop(level) {
+  const speed = SPEED_FRODO * (level.chargeOliphauntSpeedMul || 0.6);
+  const hp = level.chargeOliphauntArrowHits || 4;
+  const center = game.player.tx;
+  const cols = [
+    Math.max(2, center - 5),
+    Math.min(COLS - 3, center + 5),
+  ];
+  for (const col of cols) {
+    game.oliphaunts.push(new Oliphaunt(
+      col, -2, { x: 0, y: 1 }, speed,
+      { hp, charging: true },
+    ));
+  }
+}
+
+// Spawn N wild Haradrim around a tile (the charging Oliphaunt's death spot
+// uses this). Skips occupied / wall tiles; falls back to the death tile
+// itself when no clean adjacency is found.
+function spawnHaradrimBurst(level, tx, ty, count) {
+  const speed = level.wildHaradrimSpeed || SPEED_FRODO * 0.85;
+  let placed = 0;
+  for (let r = 0; r <= 3 && placed < count; r++) {
+    for (let dy = -r; dy <= r && placed < count; dy++) {
+      for (let dx = -r; dx <= r && placed < count; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const nx = tx + dx, ny = ty + dy;
+        if (nx < 1 || ny < 1 || nx >= COLS - 1 || ny >= ROWS - 1) continue;
+        if (game.maze[ny][nx] !== 0) continue;
+        game.wildHaradrim.push(new WildHaradrim(nx, ny, speed));
+        placed++;
+      }
+    }
+  }
 }
 
 function startClassicLevel(level) {
@@ -3032,7 +3929,8 @@ function resetPositions() {
 
   // Frodo: back to his level-specific spawn (room centre, or explicit tile).
   const sp = (game.mode === 'survival' || game.mode === 'race' ||
-              game.mode === 'chase' || game.mode === 'marsh')
+              game.mode === 'chase' || game.mode === 'marsh' ||
+              game.mode === 'gate' || game.mode === 'forest')
     ? level.spawnTile
     : game.roomCenter;
   game.player.x = sp.x * TILE + TILE / 2;
@@ -3189,6 +4087,95 @@ function resetPositions() {
     }
     game.arrows = [];
     game.lurtzFireTimer = 0;
+  } else if (game.mode === 'gate') {
+    // L5 — wipe the marching column and re-populate the whole road so each
+    // retry starts with the same busy column the level launched with.
+    game.haradrim = [];
+    prePopulateHaradrim(level);
+    const interval = (level.marchStepMs || 700) * (level.marchSpacingTiles || 4);
+    game.nextHaradrimSpawnMs = performance.now() + interval;
+    // Reset the level's outbound/return phase so a death mid-return sends
+    // Frodo back to "go touch the lookout" again.
+    game.gatePhase = 'outbound';
+    game.smeagolReturnSubPhase = null;
+    game.smeagolReturnDelayUntil = 0;
+    game.smeagolTrailIdx = 0;
+    game.gatePendingBubble = null;
+    // Clear pebbles and any active investigation — death resets the alert.
+    game.pebbles = [];
+    game.haradrimInvestigators = [];
+    game.frodoLastMoveMs = performance.now();
+    // Sam + Sméagol back to spawn tiles + reset Frodo's trail for Sam.
+    if (game.sam && level.samSpawnTile) {
+      const ss = level.samSpawnTile;
+      game.sam.x = ss.x * TILE + TILE / 2;
+      game.sam.y = ss.y * TILE + TILE / 2;
+      game.sam.dir = { x: 0, y: 0 };
+      game.sam.nextDir = { x: 0, y: 0 };
+      game.sam.lastDecisionTile = { x: -1, y: -1 };
+    }
+    if (game.smeagol && level.smeagolSpawnTile) {
+      const ms = level.smeagolSpawnTile;
+      game.smeagol.x = ms.x * TILE + TILE / 2;
+      game.smeagol.y = ms.y * TILE + TILE / 2;
+      game.smeagol.dir = { x: 0, y: 0 };
+      game.smeagol.nextDir = { x: 0, y: 0 };
+      game.smeagol.lastDecisionTile = { x: -1, y: -1 };
+    }
+    game.frodoTrail = [{ x: level.spawnTile.x, y: level.spawnTile.y }];
+    game.samTrailIdx = 0;
+  } else if (game.mode === 'forest') {
+    // L6 — reset everything ambush-related back to level-start. Frodo and Sam
+    // back to spawn tiles; arrows, oliphaunts, wild Haradrim, ring all reset.
+    game.forestArrows = [];
+    game.wildHaradrim = [];
+    game.oliphaunts = [];
+    game.oliphauntCorpses = [];
+    game.ringActiveUntil = 0;
+    game.ringTile = level.ringTile ? { x: level.ringTile.x, y: level.ringTile.y } : null;
+    game.chargeOliphauntFired = false;
+    game.midOliphauntsFired = false;
+    game.wildHaradrimRespawnDebt = 0;
+    game.nextSideRespawnMs = 0;
+    // Restore any trees the Oliphaunts trampled during the failed attempt.
+    // The snapshot in game.forestOriginalTrees holds the level-start set;
+    // any tree that's no longer in game.treeTiles was trampled and gets
+    // added back to both the wall tile-set and the maze grid.
+    if (game.forestOriginalTrees) {
+      for (const key of game.forestOriginalTrees) {
+        if (!game.treeTiles.has(key)) {
+          game.treeTiles.add(key);
+          const [x, y] = key.split(',').map(Number);
+          game.maze[y][x] = 1;
+        }
+      }
+    }
+    if (game.sam && level.samSpawnTile) {
+      const ss = level.samSpawnTile;
+      game.sam.x = ss.x * TILE + TILE / 2;
+      game.sam.y = ss.y * TILE + TILE / 2;
+      game.sam.dir = { x: 0, y: 0 };
+      game.sam.nextDir = { x: 0, y: 0 };
+      game.sam.lastDecisionTile = { x: -1, y: -1 };
+    }
+    game.frodoTrail = [{ x: level.spawnTile.x, y: level.spawnTile.y }];
+    game.samTrailIdx = 0;
+    // Re-seed initial population of Haradrim + ambient Oliphaunts.
+    const sp = level.spawnTile;
+    const wildCount = level.wildHaradrimMin || 16;
+    for (let i = 0; i < wildCount; i++) {
+      const t = pickForestSpawnTile(sp, ROWS - 5);
+      if (!t) continue;
+      game.wildHaradrim.push(new WildHaradrim(
+        t.x, t.y, level.wildHaradrimSpeed || SPEED_FRODO * 0.85,
+      ));
+    }
+    const oliphauntPxSpeed = SPEED_FRODO * (level.oliphauntSpeedMul || 0.25);
+    spawnOliphaunt(level, 'east', 10, oliphauntPxSpeed);
+    spawnOliphaunt(level, 'west', 25, oliphauntPxSpeed);
+    game.nextArrowAtMs = performance.now() + (level.arrowIntervalMs || 700);
+    game.nextWildHaradrimSpawnMs = 0;
+    game.nextOliphauntSpawnMs = performance.now() + 8000;
   } else if (game.mode === 'chase') {
     // Phase-1 (Frodo) death. The Ring grab is sticky across deaths: once
     // Frodo has taken the Ring, Boromir stays frozen and the uruk swarm
@@ -3384,13 +4371,76 @@ function tickOnce() {
       game.player.speed = _origPlayerSpeed * mul;
     }
   }
+  // L6 forest — bush tiles slow Frodo (trade-off: cover but slower).
+  if (game.mode === 'forest' && game.forestBushTiles &&
+      game.forestBushTiles.has(`${game.player.tx},${game.player.ty}`)) {
+    const lvl = LEVELS[game.level - 1];
+    _origPlayerSpeed = game.player.speed;
+    game.player.speed = _origPlayerSpeed * (lvl.bushSpeedMul || 0.7);
+  }
   game.player.step(game.maze);
   if (_origPlayerSpeed !== null) game.player.speed = _origPlayerSpeed;
   const px = game.player.tx, py = game.player.ty;
-  // Marsh trail — record every fresh tile Frodo enters so Sam can retrace
-  // his steps exactly (and never wander onto water).
-  if (game.mode === 'marsh' && (px !== prevPx || py !== prevPy)) {
+  // Marsh / gate trail — record every fresh tile Frodo enters so Sam can
+  // retrace his steps exactly (L4: keeps Sam off water hazards; L5: keeps
+  // him on hills wherever Frodo was, which was hills wherever it was safe).
+  if ((game.mode === 'marsh' || game.mode === 'gate' || game.mode === 'forest') &&
+      (px !== prevPx || py !== prevPy)) {
     game.frodoTrail.push({ x: px, y: py });
+  }
+
+  // L5 hide / pebble — every fresh hill tile Frodo enters resets the
+  // "stationary" clock (used by the elven-cloak hide check) AND rolls for a
+  // pebble drop. The roll only applies if Frodo just stepped onto a hill
+  // (skipping the path tiles he's on while crossing).
+  if (game.mode === 'gate' && (px !== prevPx || py !== prevPy)) {
+    game.frodoLastMoveMs = performance.now();
+    const onHill = game.hillSpeed && game.hillSpeed.has(`${px},${py}`);
+    const lvl = LEVELS[game.level - 1];
+    if (onHill && Math.random() < (lvl.pebbleDropChance || 0)) {
+      // Pebble lands on the nearest path tile (a '.' carve tile, i.e.
+      // walkable and NOT a hill speed entry, NOT a lookout). Linear scan
+      // outward by Manhattan distance.
+      let best = null, bestDist = Infinity;
+      for (let r = 1; r <= 8 && !best; r++) {
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            if (Math.abs(dx) + Math.abs(dy) !== r) continue;
+            const tx = px + dx, ty = py + dy;
+            if (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) continue;
+            if (game.maze[ty][tx] !== 0) continue;
+            if (game.hillSpeed && game.hillSpeed.has(`${tx},${ty}`)) continue;
+            if (game.lookoutTiles && game.lookoutTiles.has(`${tx},${ty}`)) continue;
+            const d = Math.abs(dx) + Math.abs(dy);
+            if (d < bestDist) { best = { x: tx, y: ty }; bestDist = d; }
+          }
+        }
+      }
+      if (best) {
+        const now = performance.now();
+        game.pebbles.push({
+          tx: best.x, ty: best.y,
+          droppedAt: now,
+          moveUntil: now + (lvl.pebbleMoveMs || 1500),
+          expireAt: now + (lvl.pebbleLifetimeMs || 6000),
+          investigated: false,
+        });
+      }
+    }
+    // Footprint penalty — every new path tile Frodo steps onto rolls
+    // pathFootprintChance to drop a pebble RIGHT AT that tile. The next
+    // rank that crosses it while it's still skittering detaches an
+    // investigator. Sprinting up the road is now a real risk.
+    if (!onHill && Math.random() < (lvl.pathFootprintChance || 0)) {
+      const now = performance.now();
+      game.pebbles.push({
+        tx: px, ty: py,
+        droppedAt: now,
+        moveUntil: now + (lvl.pebbleMoveMs || 1500),
+        expireAt: now + (lvl.pebbleLifetimeMs || 6000),
+        investigated: false,
+      });
+    }
   }
 
   // Classic mode: close the spawn-room door once Frodo leaves it.
@@ -3408,15 +4458,175 @@ function tickOnce() {
   }
   if (game.ringTile && px === game.ringTile.x && py === game.ringTile.y) {
     game.ringTile = null;
-    game.ringActiveUntil = performance.now() + RING_DURATION_MS;
+    const lvlForRing = LEVELS[game.level - 1];
+    const ringMs = (lvlForRing && lvlForRing.ringDurationMs) || RING_DURATION_MS;
+    game.ringActiveUntil = performance.now() + ringMs;
     game.score += 100;
     if (game.mode === 'chase') onRingTakenChase();
     if (game.mode === 'marsh') onRingTakenMarsh();
   }
 
+  // L5 Black Gate — lookout flip + return-home win.
+  if (game.mode === 'gate') {
+    const lvl = LEVELS[game.level - 1];
+    if (game.gatePhase === 'outbound' && game.lookoutTiles &&
+        game.lookoutTiles.has(`${px},${py}`)) {
+      // Sméagol's warning at the lookout. Two-line beat: a movie-ish "don't
+      // bring it to him" line first, then the new directive after a beat.
+      game.gatePhase = 'return';
+      game.smeagolReturnSubPhase = 'wait-frodo';
+      // Snapshot the trail length at flip. Sméagol's follow-walk starts from
+      // this index, so he picks up exactly where Frodo is when the timer
+      // expires (instead of trying to retrace the whole outbound trail).
+      game.smeagolTrailIdx = Math.max(0, game.frodoTrail.length - 1);
+      game.bubble = {
+        text: "Don't take it to Him! He wants the Precious!",
+        source: game.smeagol,
+        untilMs: performance.now() + 5000,
+      };
+      game.gatePendingBubble = {
+        text: 'Back to the marshes — quick, before they catch us!',
+        notBefore: performance.now() + 5000,
+      };
+    } else if (game.gatePhase === 'return' &&
+               px === lvl.spawnTile.x && py === lvl.spawnTile.y) {
+      // Home. Run cleared.
+      return onLevelCleared();
+    }
+    // First tile-change after the flip — and only once Frodo has stepped OFF
+    // the lookout — starts Sméagol's 2-second grace before he chases.
+    if (game.gatePhase === 'return' &&
+        game.smeagolReturnSubPhase === 'wait-frodo' &&
+        (px !== prevPx || py !== prevPy) &&
+        !(game.lookoutTiles && game.lookoutTiles.has(`${px},${py}`))) {
+      game.smeagolReturnSubPhase = 'wait-timer';
+      game.smeagolReturnDelayUntil = performance.now() + 2000;
+    }
+  }
+
   for (const orc of game.orcs) {
     orc.ai(game.maze);
     orc.step(game.maze);
+  }
+  // L5 Haradrim — march the path. Remove any rank that reaches the top path
+  // row (row 3, just below the gate iron); the visual reads as walking
+  // through the threshold and out of view.
+  if (game.haradrim.length > 0) {
+    for (const h of game.haradrim) {
+      h.ai();
+      h.step(game.maze);
+    }
+    for (let i = game.haradrim.length - 1; i >= 0; i--) {
+      if (game.haradrim[i].ty <= 3) game.haradrim.splice(i, 1);
+    }
+  }
+
+  // L5 pebble crossing — if a rank's lead OR flank tile sits on a pebble
+  // while the pebble is still skittering (moveUntil in the future), detach
+  // the flank closer to the pebble as an investigator. One alert at a time:
+  // we skip ranks that already have a detached side, and skip pebbles that
+  // have already triggered an investigation.
+  if (game.mode === 'gate' && game.pebbles.length > 0 &&
+      game.haradrim.length > 0 && game.haradrimInvestigators.length === 0) {
+    const now = performance.now();
+    for (const peb of game.pebbles) {
+      if (peb.investigated) continue;
+      if (now > peb.moveUntil) continue;
+      for (const h of game.haradrim) {
+        if (h.detachedSide) continue;
+        const ranks = [{ x: h.tx, y: h.ty, side: null }];
+        const p = h.perpendicular();
+        ranks.push({ x: h.tx + p.x, y: h.ty + p.y, side: 'right' });
+        ranks.push({ x: h.tx - p.x, y: h.ty - p.y, side: 'left' });
+        let crosser = null;
+        for (const r of ranks) {
+          if (r.x === peb.tx && r.y === peb.ty) { crosser = r; break; }
+        }
+        if (!crosser) continue;
+        // Pick which side detaches. If the lead crossed, use the flank
+        // closer to the pebble; otherwise detach the flank that hit it.
+        const side = crosser.side || (
+          Math.abs(h.tx + p.x - peb.tx) + Math.abs(h.ty + p.y - peb.ty) <=
+          Math.abs(h.tx - p.x - peb.tx) + Math.abs(h.ty - p.y - peb.ty)
+            ? 'right' : 'left'
+        );
+        h.detachedSide = side;
+        // Spawn the investigator at the detaching flank's tile so the
+        // visual reads as "that one stepped away."
+        const detachP = (side === 'right') ? p : { x: -p.x, y: -p.y };
+        const lvl = LEVELS[game.level - 1];
+        const inv = new Gollum(
+          h.tx + detachP.x, h.ty + detachP.y,
+          (game.haradrimSpeed || 1) * (lvl.investigatorSpeedMul || 1.1),
+          SPRITES.haradrim,
+        );
+        inv.parentRank = h;
+        inv.detachedSide = side;
+        inv.state = 'pursuing';
+        inv.searchUntil = 0;
+        // Cap the chase so he eventually gives up if Frodo is unreachable —
+        // (lvl.investigatorSearchMs) doubles as a sensible pursuit timeout.
+        inv.pursueUntil = performance.now() + (lvl.investigatorSearchMs || 3000);
+        game.haradrimInvestigators.push(inv);
+        // Bubble feedback so the player understands *why* this figure just
+        // broke ranks. Source is the investigator itself; bubble follows him.
+        game.bubble = {
+          text: "What's that?",
+          source: inv,
+          untilMs: performance.now() + 2200,
+        };
+        peb.investigated = true;
+        break;
+      }
+      if (game.haradrimInvestigators.length > 0) break;
+    }
+  }
+  // L5 sight cone — if Frodo is on a path tile AND inside any rank's
+  // forward cone, that rank detaches an investigator. Hill cover is safe
+  // (the rocks break LOS in fiction). Same one-investigator-at-a-time
+  // guard as the pebble path; ringActive also veils Frodo here.
+  if (game.mode === 'gate' && game.haradrim.length > 0 &&
+      game.haradrimInvestigators.length === 0 &&
+      performance.now() >= game.ringActiveUntil) {
+    const onHill = game.hillSpeed && game.hillSpeed.has(`${game.player.tx},${game.player.ty}`);
+    if (!onHill) {
+      const lvl = LEVELS[game.level - 1];
+      const depth = lvl.haradrimConeDepth || 3;
+      for (const h of game.haradrim) {
+        if (h.detachedSide) continue;
+        const cone = haradrimConeTiles(h.tx, h.ty, h.facing.x, h.facing.y, depth);
+        let spotted = false;
+        for (const c of cone) {
+          if (c.x === game.player.tx && c.y === game.player.ty) { spotted = true; break; }
+        }
+        if (!spotted) continue;
+        // Detach the flank on Frodo's side (perpendicular projection onto
+        // his offset from the lead) so the visual reads as the right guard
+        // stepping out.
+        const p = h.perpendicular();
+        const dot = (game.player.tx - h.tx) * p.x + (game.player.ty - h.ty) * p.y;
+        const side = dot >= 0 ? 'right' : 'left';
+        h.detachedSide = side;
+        const detachP = (side === 'right') ? p : { x: -p.x, y: -p.y };
+        const inv = new Gollum(
+          h.tx + detachP.x, h.ty + detachP.y,
+          (game.haradrimSpeed || 1) * (lvl.investigatorSpeedMul || 1.1),
+          SPRITES.haradrim,
+        );
+        inv.parentRank = h;
+        inv.detachedSide = side;
+        inv.state = 'pursuing';
+        inv.searchUntil = 0;
+        inv.pursueUntil = performance.now() + (lvl.investigatorSearchMs || 3000);
+        game.haradrimInvestigators.push(inv);
+        game.bubble = {
+          text: "What's that?",
+          source: inv,
+          untilMs: performance.now() + 2200,
+        };
+        break;
+      }
+    }
   }
   if (game.gollum) {
     game.gollum.ai(game.maze, game.player);
@@ -3440,12 +4650,87 @@ function tickOnce() {
     }
   }
   if (game.smeagol) {
-    game.smeagol.ai(game.maze);
+    if (game.mode === 'gate') {
+      const lvl = LEVELS[game.level - 1];
+      if (game.gatePhase === 'outbound') {
+        // BFS toward the lookout, but route around the marching column —
+        // Sméagol shouldn't shoulder through ranks like they aren't there.
+        // Blocks every tile occupied by a lead, either flank (even detached
+        // sides — the rank sprite still stands there), or any investigator.
+        const goal = lvl.lookoutTile || { x: 4, y: 4 };
+        if (game.smeagol.atCenter() &&
+            (game.smeagol.tx !== game.smeagol.lastDecisionTile.x ||
+             game.smeagol.ty !== game.smeagol.lastDecisionTile.y)) {
+          const haradrimTiles = new Set();
+          for (const h of game.haradrim) {
+            haradrimTiles.add(`${h.tx},${h.ty}`);
+            for (const f of h.flankTiles()) haradrimTiles.add(`${f.x},${f.y}`);
+          }
+          for (const inv of game.haradrimInvestigators) {
+            haradrimTiles.add(`${inv.tx},${inv.ty}`);
+          }
+          const blocker = (x, y) =>
+            tileBlockedForEnemy(x, y) || haradrimTiles.has(`${x},${y}`);
+          const next = bfsNextStep(
+            game.maze, game.smeagol.tx, game.smeagol.ty,
+            goal.x, goal.y, blocker,
+          );
+          if (next) {
+            game.smeagol.nextDir = {
+              x: next.x - game.smeagol.tx,
+              y: next.y - game.smeagol.ty,
+            };
+          }
+        }
+      } else if (game.smeagolReturnSubPhase === 'follow') {
+        // Sam-style trail-walk: target the next unfollowed Frodo tile, taking
+        // the one-step move when adjacent or BFSing the gap when not.
+        if (game.smeagol.atCenter()) {
+          const trail = game.frodoTrail;
+          let acted = false;
+          while (game.smeagolTrailIdx < trail.length) {
+            const t = trail[game.smeagolTrailIdx];
+            if (game.smeagol.tx === t.x && game.smeagol.ty === t.y) {
+              game.smeagolTrailIdx++;
+              continue;
+            }
+            const dx = t.x - game.smeagol.tx;
+            const dy = t.y - game.smeagol.ty;
+            if (Math.abs(dx) + Math.abs(dy) === 1) {
+              game.smeagol.nextDir = { x: Math.sign(dx), y: Math.sign(dy) };
+            } else {
+              const next = bfsNextStep(
+                game.maze, game.smeagol.tx, game.smeagol.ty,
+                t.x, t.y, tileBlockedForEnemy,
+              );
+              if (next) {
+                game.smeagol.nextDir = {
+                  x: next.x - game.smeagol.tx,
+                  y: next.y - game.smeagol.ty,
+                };
+              }
+            }
+            acted = true;
+            break;
+          }
+          if (!acted) game.smeagol.nextDir = { x: 0, y: 0 };
+        }
+      } else {
+        // 'wait-frodo' or 'wait-timer' — stand still on the lookout.
+        game.smeagol.nextDir = { x: 0, y: 0 };
+      }
+    } else {
+      game.smeagol.ai(game.maze);
+    }
     game.smeagol.step(game.maze);
   }
   if (game.sam) {
+    const prevSamTx = game.sam.tx, prevSamTy = game.sam.ty;
     game.sam.ai(game.maze, game.player);
     game.sam.step(game.maze);
+    if (game.sam.tx !== prevSamTx || game.sam.ty !== prevSamTy) {
+      game.samLastMoveMs = performance.now();
+    }
   }
   for (const ghost of game.ghosts) {
     ghost.ai(game.maze);
@@ -3585,6 +4870,104 @@ function tickOnce() {
     if (ringActive) continue;
     if (collide(game.player, orc)) return loseLife();
   }
+  // L5 — touch any tile in a marching rank (lead + 2 flanks) and Frodo dies.
+  for (const h of game.haradrim) {
+    if (ringActive) continue;
+    if (collide(game.player, h)) return loseLife();
+    const p = h.perpendicular();
+    if (h.detachedSide !== 'right') {
+      const fx = h.x + p.x * TILE, fy = h.y + p.y * TILE;
+      if (Math.abs(game.player.x - fx) < TILE * 0.5 &&
+          Math.abs(game.player.y - fy) < TILE * 0.5) return loseLife();
+    }
+    if (h.detachedSide !== 'left') {
+      const fx = h.x - p.x * TILE, fy = h.y - p.y * TILE;
+      if (Math.abs(game.player.x - fx) < TILE * 0.5 &&
+          Math.abs(game.player.y - fy) < TILE * 0.5) return loseLife();
+    }
+  }
+  // L5 investigators — Gollum-class BFS chasers spawned from a pebble alert.
+  // State machine:
+  //   'pursuing'  BFS toward Frodo. Transitions to 'searching' on contact-
+  //               range, or to 'returning' after pursueUntil expires.
+  //   'searching' Stands still. Sight + contact both kill. Timer expires
+  //               into 'returning'.
+  //   'returning' BFS toward the nearest path tile. Once standing on one,
+  //               transitions to 'marching'.
+  //   'marching'  Follows the path centerline like a regular Haradrim,
+  //               just by himself. Despawns at the gate row (ty <= 3).
+  // The detached rank stays at 2 figures from now on — the investigator
+  // never rejoins the formation.
+  if (game.haradrimInvestigators.length > 0) {
+    const lvl = LEVELS[game.level - 1];
+    const sight = lvl.investigatorSightTiles || 2;
+    for (const inv of game.haradrimInvestigators) {
+      if (inv.state === 'pursuing') {
+        inv.ai(game.maze, game.player);
+        inv.step(game.maze);
+        const d = Math.abs(inv.tx - game.player.tx) + Math.abs(inv.ty - game.player.ty);
+        if (d <= 1) {
+          inv.state = 'searching';
+          inv.searchUntil = performance.now() + (lvl.investigatorSearchMs || 3000);
+          inv.nextDir = { x: 0, y: 0 };
+        } else if (performance.now() >= inv.pursueUntil) {
+          // Lost the trail — give up wherever he is, then start walking back.
+          inv.state = 'returning';
+          inv.nextDir = { x: 0, y: 0 };
+          game.bubble = {
+            text: 'Ah, nothing.',
+            source: inv,
+            untilMs: performance.now() + 2200,
+          };
+        }
+      } else if (inv.state === 'searching') {
+        // Stand still. Step still runs (no-op since dir = 0,0) so atCenter
+        // bookkeeping stays correct.
+        inv.nextDir = { x: 0, y: 0 };
+        inv.step(game.maze);
+      } else if (inv.state === 'returning') {
+        // Already standing on the path? Switch straight to marching.
+        if (BLACK_GATE_NEXT_ON_PATH.has(`${inv.tx},${inv.ty}`)) {
+          inv.state = 'marching';
+        } else {
+          // BFS toward the nearest path tile we can reach.
+          let nearest = null, bestDist = Infinity;
+          for (const t of BLACK_GATE_PATH_TILES) {
+            const d = Math.abs(t.x - inv.tx) + Math.abs(t.y - inv.ty);
+            if (d < bestDist) { nearest = t; bestDist = d; }
+          }
+          if (nearest) {
+            inv.ai(game.maze, { tx: nearest.x, ty: nearest.y });
+            inv.step(game.maze);
+          }
+        }
+      } else if (inv.state === 'marching') {
+        // Path centerline follow, same lookup the ranks use. By himself.
+        if (inv.atCenter()) {
+          const next = BLACK_GATE_NEXT_ON_PATH.get(`${inv.tx},${inv.ty}`);
+          if (next) {
+            inv.nextDir = { x: next.x - inv.tx, y: next.y - inv.ty };
+          } else {
+            inv.nextDir = { x: 0, y: 0 };
+          }
+        }
+        inv.step(game.maze);
+      }
+    }
+    // Sight check — only while actively searching (he's looking around then).
+    // Direct contact always kills regardless of state.
+    if (!ringActive) {
+      const hidden = frodoIsHidden();
+      for (const inv of game.haradrimInvestigators) {
+        if (collide(game.player, inv)) return loseLife();
+        if (inv.state !== 'searching') continue;
+        if (hidden) continue;
+        const d = Math.max(Math.abs(inv.tx - game.player.tx),
+                           Math.abs(inv.ty - game.player.ty));
+        if (d <= sight) return loseLife();
+      }
+    }
+  }
   if (game.gollum && collide(game.player, game.gollum)) return loseLife();
   if (game.boromir && !game.boromirStopped && !ringActive) {
     if (collide(game.player, game.boromir)) return loseLife();
@@ -3653,6 +5036,138 @@ function tickOnce() {
       }
     }
     if (game.goalTiles && game.goalTiles.has(k)) return onLevelCleared();
+  }
+
+  // L6 forest: tick all the ambush entities + resolve collisions.
+  if (game.mode === 'forest') {
+    const lvl = LEVELS[game.level - 1];
+    const now = performance.now();
+    const frodoTile = `${px},${py}`;
+
+    // Compute which bush tiles Frodo / Sam are currently *hiding* in (on
+    // a bush AND dwelled forestHideDelayMs). Those tiles become Haradrim
+    // no-go and the player sprite tints green.
+    game.hiddenBushTiles = new Set();
+    if (frodoIsForestHidden()) {
+      game.hiddenBushTiles.add(`${game.player.tx},${game.player.ty}`);
+    }
+    if (samIsForestHidden()) {
+      game.hiddenBushTiles.add(`${game.sam.tx},${game.sam.ty}`);
+    }
+
+    // Wild Haradrim AI + step. Chase arms purely on Chebyshev proximity —
+    // ≤sightTiles away AND Frodo not in a bush at all AND Ring inactive.
+    // The Haradrim also AVOID any hiding-bush tile in both random walk and
+    // BFS — see WildHaradrim.ai for the filter.
+    const sight = lvl.wildHaradrimSightTiles || 4;
+    const frodoInBush = (game.forestBushTiles && game.forestBushTiles.has(frodoTile));
+    const sees = (fromX, fromY) => {
+      if (ringActive) return false;
+      if (frodoInBush) return false;
+      const dCheb = Math.max(Math.abs(fromX - px), Math.abs(fromY - py));
+      return dCheb <= sight;
+    };
+    for (const wh of game.wildHaradrim) {
+      if (!wh.alive) continue;
+      wh.ai(game.maze, px, py, sees(wh.tx, wh.ty), lvl, now);
+      wh.step(game.maze);
+    }
+
+    // Oliphaunt step. Each one walks straight; trample logic lives in their
+    // step(). Squash any wild Haradrim caught under the 3×3 footprint.
+    for (const oli of game.oliphaunts) {
+      if (!oli.alive) continue;
+      oli.step(game.maze);
+      if (!oli.alive) continue;
+      const fp = oli.footprint();
+      const fpKeys = new Set(fp.map(t => `${t.x},${t.y}`));
+      for (const wh of game.wildHaradrim) {
+        if (!wh.alive) continue;
+        if (fpKeys.has(`${wh.tx},${wh.ty}`)) {
+          wh.alive = false;
+          game.wildHaradrimRespawnDebt += 1;
+        }
+      }
+      // Frodo / Sam contact with footprint = death.
+      if (fpKeys.has(frodoTile)) return loseLife();
+      if (game.sam && fpKeys.has(`${game.sam.tx},${game.sam.ty}`)) return loseLife();
+    }
+    game.wildHaradrim = game.wildHaradrim.filter(wh => wh.alive);
+
+    // Arrow lane resolution. While the arrow is in flight, the ENTIRE lane
+    // (src+1 .. src+len) is lethal — not just where the visible tip is.
+    // The arrow IS the lane for the flight window. This catches Haradrim
+    // who walk into a tile after the tip has already passed it. Only maze
+    // walls (trees, rocks, borders) stop the arrow; bushes are pierced.
+    for (const ar of game.forestArrows) {
+      if (now < ar.flightStart) continue;
+      for (let r = 1; r <= ar.len; r++) {
+        const tx = ar.srcX + ar.dirX * r;
+        const ty = ar.srcY + ar.dirY * r;
+        if (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) break;
+        if (game.maze[ty][tx] === 1) break;
+        // Frodo / Sam hits.
+        if (!ar.hitFrodo && tx === px && ty === py) {
+          ar.hitFrodo = true;
+          return loseLife();
+        }
+        if (!ar.hitSam && game.sam && tx === game.sam.tx && ty === game.sam.ty) {
+          ar.hitSam = true;
+          return loseLife();
+        }
+        // Wild Haradrim hits — die instantly. Death queues exactly ONE
+        // side-edge replacement so the steady-state count stays constant.
+        for (let i = 0; i < game.wildHaradrim.length; i++) {
+          const wh = game.wildHaradrim[i];
+          if (!wh.alive) continue;
+          if (wh.tx === tx && wh.ty === ty && !ar.haradrimHit.has(wh)) {
+            wh.alive = false;
+            ar.haradrimHit.add(wh);
+            game.wildHaradrimRespawnDebt += 1;
+          }
+        }
+        // Oliphaunt hits — 3 HP each. Use tile-in-footprint test.
+        for (const oli of game.oliphaunts) {
+          if (!oli.alive) continue;
+          if (ar.oliphauntHit.has(oli)) continue;
+          const fp = oli.footprint();
+          if (fp.some(t => t.x === tx && t.y === ty)) {
+            oli.hp -= 1;
+            ar.oliphauntHit.add(oli);
+            if (oli.hp <= 0) {
+              oli.alive = false;
+              game.oliphauntCorpses.push({
+                tx: oli.tx, ty: oli.ty,
+                expiresAt: now + 2000,
+              });
+              // Charging Oliphaunts crack open and spew Haradrim on death.
+              if (oli.charging) {
+                spawnHaradrimBurst(
+                  lvl, oli.tx, oli.ty,
+                  lvl.chargeOliphauntDeathHaradrim || 5,
+                );
+              }
+            }
+          }
+        }
+      }
+    }
+    game.wildHaradrim = game.wildHaradrim.filter(wh => wh.alive);
+
+    // Direct contact death — Frodo / Sam touching a wild Haradrim. Ring veil
+    // makes the Haradrim ignore Frodo entirely (sight + contact both pass
+    // through). Sam is never veiled — he still dies on Haradrim contact.
+    for (const wh of game.wildHaradrim) {
+      if (!ringActive && collide(game.player, wh)) return loseLife();
+      if (game.sam && collide(game.sam, wh)) return loseLife();
+    }
+
+    // Win — Frodo on the goal tile. Sam must be alive (which he is, since
+    // his death routes through loseLife above).
+    if (game.goalTiles && game.goalTiles.has(frodoTile)) {
+      triggerForestWinBubble();
+      return onLevelCleared();
+    }
   }
 
   // Race mode: chasm = death, dark-fire wall = death, far column = win.
@@ -4143,6 +5658,16 @@ function onLevelCleared() {
 function update(dt) {
   if (game.state === 'replay') { updateReplay(dt); return; }
   if (game.state === 'finale') { updateFinale(dt); return; }
+  // L5 death pause — wait out the 500ms freeze, then run the deferred reset
+  // and rejoin the normal play loop.
+  if (game.state === 'dying') {
+    if (performance.now() >= game.deathFreezeUntilMs) {
+      resetPositions();
+      game.deathFreezeUntilMs = 0;
+      game.state = 'playing';
+    }
+    return;
+  }
   if (game.state !== 'playing') return;
 
   // L3 chase: Boromir's sprint bursts. He shouts and lunges at sprintSpeed
@@ -4183,7 +5708,9 @@ function update(dt) {
   // Sub-step so per-tick speed stays small enough for the snap-to-center
   // movement logic to work cleanly. Total distance moved per frame is unchanged.
   const SUBSTEP_MAX = 1.5;
-  const speeds = [game.player.speed, ...game.orcs.map(o => o.speed)];
+  const speeds = [game.player.speed, ...game.orcs.map(o => o.speed),
+                  ...game.haradrim.map(h => h.speed),
+                  ...game.haradrimInvestigators.map(i => i.speed)];
   if (game.gollum) speeds.push(game.gollum.speed);
   if (game.boromir) speeds.push(game.boromir.speed);
   if (game.smeagol) speeds.push(game.smeagol.speed);
@@ -4203,6 +5730,8 @@ function update(dt) {
   const origSam = game.sam ? game.sam.speed : 0;
   const origTroll = game.troll ? game.troll.speed : 0;
   const origOrcs = game.orcs.map(o => o.speed);
+  const origHaradrim = game.haradrim.map(h => h.speed);
+  const origInvestigators = game.haradrimInvestigators.map(i => i.speed);
   const origGhosts = game.ghosts.map(g => g.speed);
   const origFellowship = game.fellowship.map(f => f.speed);
   const origArrows = game.arrows.map(a => a.speed);
@@ -4214,6 +5743,8 @@ function update(dt) {
   if (game.sam) game.sam.speed = origSam / N;
   if (game.troll) game.troll.speed = origTroll / N;
   game.orcs.forEach((o, i) => { o.speed = origOrcs[i] / N; });
+  game.haradrim.forEach((h, i) => { h.speed = origHaradrim[i] / N; });
+  game.haradrimInvestigators.forEach((inv, i) => { inv.speed = origInvestigators[i] / N; });
   game.ghosts.forEach((g, i) => { g.speed = origGhosts[i] / N; });
   game.fellowship.forEach((f, i) => { f.speed = origFellowship[i] / N; });
   game.arrows.forEach((a, i) => { a.speed = origArrows[i] / N; });
@@ -4234,6 +5765,12 @@ function update(dt) {
   // from their constructor.
   game.orcs.forEach((o, i) => {
     if (i < origOrcs.length) o.speed = origOrcs[i];
+  });
+  game.haradrim.forEach((h, i) => {
+    if (i < origHaradrim.length) h.speed = origHaradrim[i];
+  });
+  game.haradrimInvestigators.forEach((inv, i) => {
+    if (i < origInvestigators.length) inv.speed = origInvestigators[i];
   });
   game.ghosts.forEach((g, i) => {
     if (i < origGhosts.length) g.speed = origGhosts[i];
@@ -4401,6 +5938,133 @@ function update(dt) {
           lvl.lurtzArrowSpeed || 3, { hostile: true },
         ));
       }
+    }
+  }
+
+  // Gate mode: drip new Haradrim ranks (3 abreast) at a fixed cadence so a
+  // uniform marching column climbs the path. Only ticks during 'playing' so
+  // death overlays don't keep spawning ranks against the player.
+  if (game.state === 'playing' && game.mode === 'gate') {
+    const lvl = LEVELS[game.level - 1];
+    const now = performance.now();
+    if (now >= game.nextHaradrimSpawnMs) {
+      spawnHaradrim(lvl);
+      const interval = (lvl.marchStepMs || 700) * (lvl.marchSpacingTiles || 4);
+      game.nextHaradrimSpawnMs = now + interval;
+    }
+    // Fire the queued "new directive" bubble after the first one expires.
+    if (game.gatePendingBubble && now >= game.gatePendingBubble.notBefore) {
+      game.bubble = {
+        text: game.gatePendingBubble.text,
+        source: game.smeagol,
+        untilMs: now + 5000,
+      };
+      game.gatePendingBubble = null;
+    }
+    // Promote Sméagol from waiting to trail-chasing once his 2s grace is up.
+    if (game.smeagolReturnSubPhase === 'wait-timer' &&
+        now >= game.smeagolReturnDelayUntil) {
+      game.smeagolReturnSubPhase = 'follow';
+    }
+    // Pebble expiry — drop any pebble past its lifetime.
+    if (game.pebbles.length > 0) {
+      game.pebbles = game.pebbles.filter(p => now < p.expireAt);
+    }
+    // Investigator life-cycle housekeeping. Searching → returning at the
+    // end of the search timer (he gives up). Marching investigators despawn
+    // at the gate row, same rule as ranks. The parent rank stays at 2
+    // figures: the investigator never rejoins formation.
+    for (let i = game.haradrimInvestigators.length - 1; i >= 0; i--) {
+      const inv = game.haradrimInvestigators[i];
+      if (inv.state === 'searching' && now >= inv.searchUntil) {
+        inv.state = 'returning';
+        game.bubble = {
+          text: 'Ah, nothing.',
+          source: inv,
+          untilMs: now + 2200,
+        };
+      }
+      if (inv.state === 'marching' && inv.ty <= 3) {
+        game.haradrimInvestigators.splice(i, 1);
+      }
+    }
+  }
+
+  // L6 forest: arrow life-cycle, wild-Haradrim drip, Oliphaunt re-spawn,
+  // corpse expiry. Per-frame collisions live in tickOnce.
+  if (game.state === 'playing' && game.mode === 'forest') {
+    const lvl = LEVELS[game.level - 1];
+    const now = performance.now();
+
+    // Arrows can come from ANY bush — there's no special "archer bush" set.
+    // The arrowIntervalMs knob controls the global cadence; every tick that
+    // expires picks one random bush and fires. Tracks the last direction so
+    // consecutive shots prefer different lanes (no machine-gun in one dir).
+    if (now >= game.nextArrowAtMs && game.forestBushTiles && game.forestBushTiles.size > 0) {
+      const bushKeys = Array.from(game.forestBushTiles);
+      const src = bushKeys[Math.floor(Math.random() * bushKeys.length)];
+      const [sx, sy] = src.split(',').map(Number);
+      const usedDir = spawnForestArrowFrom(lvl, sx, sy, game.lastArrowDir);
+      if (usedDir) game.lastArrowDir = usedDir;
+      game.nextArrowAtMs = now + (lvl.arrowIntervalMs || 50);
+    }
+
+    // Charging-Oliphaunt trigger — the first time Frodo crosses into the
+    // upper 2/3 of the map, spawn an Oliphaunt at the top of his column
+    // that bears straight down on him. One-shot per attempt.
+    if (!game.chargeOliphauntFired) {
+      const triggerY = Math.floor(ROWS * 2 / 3);
+      if (game.player.ty <= triggerY) {
+        spawnChargingOliphaunt(lvl);
+        game.chargeOliphauntFired = true;
+      }
+    }
+    // Midpoint trigger — when Frodo crosses the halfway line going up, two
+    // more charging Oliphaunts drop from the top, flanking his column.
+    // Compounds with the first trigger if he sprints past both lines.
+    if (!game.midOliphauntsFired) {
+      const midY = Math.floor(ROWS / 2);
+      if (game.player.ty <= midY) {
+        spawnTwoChargingOliphauntsFromTop(lvl);
+        game.midOliphauntsFired = true;
+      }
+    }
+
+    // Expire dead arrows.
+    if (game.forestArrows.length > 0) {
+      game.forestArrows = game.forestArrows.filter(a => now < a.expireAt);
+    }
+
+    // Drain the death-respawn debt — exactly one side-edge replacement per
+    // death, instant (no throttle), so the steady-state Haradrim count is
+    // a strict constant: kill one, one new one runs in from the side. The
+    // only thing that raises the steady-state is an Oliphaunt death (its
+    // burst adds 5 directly without going through the debt counter).
+    const speedH = lvl.wildHaradrimSpeed || SPEED_FRODO * 0.85;
+    while (game.wildHaradrimRespawnDebt > 0) {
+      const t = pickForestSideTile();
+      if (!t) { game.wildHaradrimRespawnDebt = 0; break; }
+      game.wildHaradrim.push(new WildHaradrim(t.x, t.y, speedH));
+      game.wildHaradrimRespawnDebt -= 1;
+    }
+
+    // Re-spawn Oliphaunts as old ones leave. Cap at oliphauntCount.
+    const wantOliph = lvl.oliphauntCount || 2;
+    if (game.oliphaunts.filter(o => o.alive).length < wantOliph &&
+        now >= (game.nextOliphauntSpawnMs || 0)) {
+      const sides = ['east', 'west'];
+      const side = sides[Math.floor(Math.random() * sides.length)];
+      const lane = 4 + Math.floor(Math.random() * (ROWS - 10));
+      spawnOliphaunt(lvl, side, lane,
+        SPEED_FRODO * (lvl.oliphauntSpeedMul || 0.25));
+      game.nextOliphauntSpawnMs = now + 6000 + Math.random() * 4000;
+    }
+    // Drop dead oliphaunts.
+    game.oliphaunts = game.oliphaunts.filter(o => o.alive);
+
+    // Oliphaunt corpses expire after their wall-of-corpse window.
+    if (game.oliphauntCorpses.length > 0) {
+      game.oliphauntCorpses = game.oliphauntCorpses.filter(c => now < c.expiresAt);
     }
   }
 
@@ -4608,6 +6272,37 @@ function collide(a, b) {
   return Math.abs(a.x - b.x) < TILE * 0.5 && Math.abs(a.y - b.y) < TILE * 0.5;
 }
 
+// L5 — Frodo's elven-cloak hide check. Standing still on a 'q' (fast/lightest)
+// hill tile for at least hideDelayMs blends his sprite into the rock; while
+// hidden, the Haradrim investigator's ranged sight skips him (touching still
+// kills, of course). Anywhere else, or any movement, breaks hiding.
+function frodoIsHidden() {
+  if (game.mode !== 'gate' || !game.hillSpeed || !game.player) return false;
+  const speed = game.hillSpeed.get(`${game.player.tx},${game.player.ty}`);
+  if (speed !== 0.75) return false;
+  const lvl = LEVELS[game.level - 1];
+  const delay = (lvl && lvl.hideDelayMs) || 333;
+  return performance.now() - game.frodoLastMoveMs >= delay;
+}
+
+// L6 — Frodo / Sam hidden in a forest bush. Standing on a bush tile for
+// forestHideDelayMs flushes the sprite green and makes the Haradrim avoid
+// that tile entirely (per-frame computed `game.hiddenBushTiles`).
+function frodoIsForestHidden() {
+  if (game.mode !== 'forest' || !game.forestBushTiles || !game.player) return false;
+  if (!game.forestBushTiles.has(`${game.player.tx},${game.player.ty}`)) return false;
+  const lvl = LEVELS[game.level - 1];
+  const delay = (lvl && lvl.forestHideDelayMs) || 200;
+  return performance.now() - game.frodoLastMoveMs >= delay;
+}
+function samIsForestHidden() {
+  if (game.mode !== 'forest' || !game.forestBushTiles || !game.sam) return false;
+  if (!game.forestBushTiles.has(`${game.sam.tx},${game.sam.ty}`)) return false;
+  const lvl = LEVELS[game.level - 1];
+  const delay = (lvl && lvl.forestHideDelayMs) || 200;
+  return performance.now() - (game.samLastMoveMs || 0) >= delay;
+}
+
 function loseLife() {
   // Mithril vest (L1) — while the silver-flash window is open the damage is
   // already absorbed, so this collision is a no-op.
@@ -4628,6 +6323,15 @@ function loseLife() {
   game.flash = 20;
   // Bank the just-finished failed attempt for the post-level replay.
   bankAttempt();
+  // L5 — pause everything for half a second so the death reads (Frodo + Sam
+  // dimmed, the killing Haradrim still standing on top). The 'dying' state
+  // is checked in update() to skip tickOnce; the timer expiry calls
+  // resetPositions and returns to 'playing'.
+  if (game.mode === 'gate') {
+    game.state = 'dying';
+    game.deathFreezeUntilMs = performance.now() + 500;
+    return;
+  }
   resetPositions();
 }
 
@@ -4642,6 +6346,26 @@ function boromirConeTiles(tx, ty, fx, fy) {
   const out = [];
   for (let r = 1; r <= 2; r++) {
     const halfW = r - 1; // depth 1 → width 1, depth 2 → width 3
+    for (let w = -halfW; w <= halfW; w++) {
+      const cx = tx + fx * r + w * (-fy);
+      const cy = ty + fy * r + w * (fx);
+      if (cx < 0 || cy < 0 || cx >= COLS || cy >= ROWS) continue;
+      if (game.maze[cy][cx] === 1) continue;
+      out.push({ x: cx, y: cy });
+    }
+  }
+  return out;
+}
+
+// L5 — Haradrim forward sight cone. Each rank looks `depth` tiles down its
+// facing direction, widening to 3 tiles wide from depth 2 onward. Walls stop
+// the row from extending further (rocks break LOS). Used both for the spot
+// check and for rendering the cone subtly on the path so the player can
+// read "don't walk through here."
+function haradrimConeTiles(tx, ty, fx, fy, depth = 3) {
+  const out = [];
+  for (let r = 1; r <= depth; r++) {
+    const halfW = Math.min(r - 1, 1); // depth 1 → 1 wide, depth 2+ → 3 wide
     for (let w = -halfW; w <= halfW; w++) {
       const cx = tx + fx * r + w * (-fy);
       const cy = ty + fy * r + w * (fx);
@@ -4686,6 +6410,17 @@ function triggerBubble(role, text) {
   const source = game.fellowship.find(f => f.role === role) || game.fellowship[0];
   if (!source) return;
   game.bubble = { text, source, untilMs: performance.now() + 2200 };
+}
+
+// L6 — Faramir greets Frodo on the win tile. The bubble's source is the
+// goal tile itself (Frodo is standing on it), so it floats above Frodo.
+function triggerForestWinBubble() {
+  if (!game.player) return;
+  game.bubble = {
+    text: 'You came farther than I knew. Go — both of you.',
+    source: game.player,
+    untilMs: performance.now() + 3000,
+  };
 }
 
 function triggerRandomBubble() {
@@ -4978,6 +6713,54 @@ function render() {
     }
   }
 
+  // L6 walkable forest bushes — drawn shorter than trees so entities standing
+  // on them still read. Each is a mossy clump that visually says "hide here."
+  if (game.forestBushTiles) {
+    const dark = theme.bushDark || '#1f3a1c';
+    const light = theme.bushLight || '#3a6a32';
+    for (const key of game.forestBushTiles) {
+      const [x, y] = key.split(',').map(Number);
+      const px = x * TILE, py = y * TILE;
+      // Low scrub at the bottom — leaves room for the sprite standing on it.
+      ctx.fillStyle = dark;
+      ctx.fillRect(px + 3, py + TILE - 14, TILE - 6, 12);
+      ctx.fillStyle = light;
+      ctx.fillRect(px + 5, py + TILE - 12, TILE - 10, 8);
+      // A couple of leaf dots up top to suggest taller fronds.
+      const seed = (x * 73 + y * 31) & 7;
+      ctx.fillStyle = dark;
+      ctx.fillRect(px + 6 + seed, py + TILE - 22, 4, 8);
+      ctx.fillRect(px + TILE - 12 - (seed & 3), py + TILE - 20, 3, 6);
+    }
+  }
+
+  // L6 Faramir's overlook — pulsing amber crown on the goal tile.
+  if (game.mode === 'forest' && game.goalTiles) {
+    for (const k of game.goalTiles) {
+      const [x, y] = k.split(',').map(Number);
+      const px = x * TILE, py = y * TILE;
+      const pulse = 0.5 + 0.3 * Math.sin(performance.now() / 260);
+      ctx.fillStyle = `rgba(232, 196, 96, ${pulse})`;
+      ctx.fillRect(px + 6, py + 6, TILE - 12, TILE - 12);
+      ctx.fillStyle = '#fff0c8';
+      ctx.fillRect(px + TILE / 2 - 2, py + 4, 4, TILE - 8);
+      ctx.fillRect(px + 4, py + TILE / 2 - 2, TILE - 8, 4);
+    }
+  }
+
+  // L6 oliphaunt corpses — 3×3 collapsed-beast mound, blocks the lane for ~2s
+  // after death. Rendered before entities so live actors can stand in front.
+  if (game.mode === 'forest' && game.oliphauntCorpses && game.oliphauntCorpses.length > 0) {
+    for (const c of game.oliphauntCorpses) {
+      const cx = c.tx * TILE + TILE / 2;
+      const cy = c.ty * TILE + TILE / 2;
+      ctx.fillStyle = '#3a2c1c';
+      ctx.fillRect(cx - TILE * 1.4, cy - TILE * 0.8, TILE * 2.8, TILE * 1.6);
+      ctx.fillStyle = '#5a4838';
+      ctx.fillRect(cx - TILE * 1.2, cy - TILE * 0.6, TILE * 2.4, TILE * 1.2);
+    }
+  }
+
   // L5 hill terrain — tiered by speed multiplier. Lighter shades = faster
   // movement. Each tile gets a deterministic pebble-speck pattern on top
   // for texture. The lookout tile's medium hill colour is overdrawn later
@@ -5094,6 +6877,23 @@ function render() {
       ctx.fillRect(px + 8, py + 4, TILE - 16, 4);
       ctx.fillStyle = glow;
       ctx.fillRect(px + TILE / 2 - 2, py + 2, 4, 6);
+    }
+  }
+
+  // L5 sight cones — each marching rank casts a faint amber cone forward
+  // along its facing. Reads as "they're looking this way"; Frodo on any
+  // cone tile while on the path detaches an investigator.
+  if (game.mode === 'gate' && game.haradrim.length > 0) {
+    const lvl = LEVELS[game.level - 1];
+    const depth = lvl.haradrimConeDepth || 3;
+    const pulse = 0.10 + 0.05 * Math.sin(performance.now() / 320);
+    for (const h of game.haradrim) {
+      if (h.detachedSide) continue;
+      const cone = haradrimConeTiles(h.tx, h.ty, h.facing.x, h.facing.y, depth);
+      for (const c of cone) {
+        ctx.fillStyle = `rgba(232, 168, 80, ${pulse})`;
+        ctx.fillRect(c.x * TILE, c.y * TILE, TILE, TILE);
+      }
     }
   }
 
@@ -5491,8 +7291,111 @@ function render() {
       ctx.arc(game.player.x, game.player.y, TILE * 0.85, 0, Math.PI * 2);
       ctx.fill();
     }
+    // L5 / L6 — draw Sam (and L5's Sméagol) under Frodo so the player sprite
+    // always reads on top when they overlap (Sam catches up on the trail-walk;
+    // same for Sméagol on the gate return leg). Dim them during the death
+    // freeze.
+    const dying = game.state === 'dying';
+    if ((game.mode === 'gate' || game.mode === 'forest') && game.sam) {
+      if (dying) ctx.globalAlpha = 0.3;
+      // L6 bush-hide tint for Sam — full green when dwelled long enough to
+      // hide, light green the moment he steps onto any bush (even mid-walk),
+      // so he stays visually camouflaged crossing consecutive bushes.
+      const samOnBush = game.mode === 'forest' && game.sam &&
+        game.forestBushTiles && game.forestBushTiles.has(`${game.sam.tx},${game.sam.ty}`);
+      const samHidden = samOnBush && samIsForestHidden();
+      const origSamSprite = game.sam.sprite;
+      if (samHidden && SPRITES.samGreen) game.sam.sprite = SPRITES.samGreen;
+      else if (samOnBush && SPRITES.samLightGreen) game.sam.sprite = SPRITES.samLightGreen;
+      game.sam.draw(ctx);
+      game.sam.sprite = origSamSprite;
+      if (dying) ctx.globalAlpha = 1;
+    }
+    if (game.mode === 'gate' && game.smeagol) {
+      game.smeagol.sprite = SPRITES.smeagol;
+      game.smeagol.draw(ctx);
+    }
+    // L5 pebbles — small skittering speck on path tiles, jitters while
+    // moving so the "still moving" window reads visually.
+    if (game.mode === 'gate' && game.pebbles.length > 0) {
+      const nowMs = performance.now();
+      for (const peb of game.pebbles) {
+        const px2 = peb.tx * TILE + TILE / 2;
+        const py2 = peb.ty * TILE + TILE / 2;
+        const moving = nowMs < peb.moveUntil;
+        // Skitter offset while moving (sub-pixel jitter).
+        const jx = moving ? Math.round(Math.sin(nowMs / 30 + peb.tx) * 3) : 0;
+        const jy = moving ? Math.round(Math.cos(nowMs / 35 + peb.ty) * 3) : 0;
+        ctx.fillStyle = moving ? '#d8d4c0' : '#8a7a60';
+        ctx.fillRect(px2 - 2 + jx, py2 - 2 + jy, 4, 4);
+      }
+    }
+    // Frodo — sprite swap when in cover. L5 elven-cloak: rock-tinted sprite
+    // on a 'q' hill. L6 bush-hide: full green when dwelled on a bush, light
+    // green the moment he steps onto any bush so chained-bush traversal
+    // stays visibly camouflaged. Dimmer during the death freeze.
+    const wasHidden = game.mode === 'gate' && frodoIsHidden();
+    const frodoOnBush = game.mode === 'forest' &&
+      game.forestBushTiles && game.forestBushTiles.has(`${game.player.tx},${game.player.ty}`);
+    const wasForestHidden = frodoOnBush && frodoIsForestHidden();
+    const origFrodoSprite = game.player.sprite;
+    if (wasHidden && SPRITES.frodoHidden) game.player.sprite = SPRITES.frodoHidden;
+    else if (wasForestHidden && SPRITES.frodoGreen) game.player.sprite = SPRITES.frodoGreen;
+    else if (frodoOnBush && SPRITES.frodoLightGreen) game.player.sprite = SPRITES.frodoLightGreen;
+    if (dying) ctx.globalAlpha = 0.3;
     game.player.draw(ctx, ringActive);
+    if (dying) ctx.globalAlpha = 1;
+    game.player.sprite = origFrodoSprite;
     for (const orc of game.orcs) orc.draw(ctx);
+    for (const h of game.haradrim) h.draw(ctx);
+    for (const inv of game.haradrimInvestigators) inv.draw(ctx);
+    if (game.wildHaradrim) for (const wh of game.wildHaradrim) wh.draw(ctx);
+    if (game.oliphaunts) for (const oli of game.oliphaunts) oli.draw(ctx);
+    // L6 — arrow telegraphs (red dashed lane during the 600ms warning) and
+    // arrow-in-flight (bright streak from src to tipDist). Drawn after the
+    // entity pass so they read clearly even over Haradrim/Oliphaunts.
+    if (game.mode === 'forest' && game.forestArrows && game.forestArrows.length > 0) {
+      const now = performance.now();
+      for (const ar of game.forestArrows) {
+        const sx = ar.srcX * TILE + TILE / 2;
+        const sy = ar.srcY * TILE + TILE / 2;
+        const ex = (ar.srcX + ar.dirX * ar.len) * TILE + TILE / 2;
+        const ey = (ar.srcY + ar.dirY * ar.len) * TILE + TILE / 2;
+        if (now < ar.flightStart) {
+          // Telegraph — dashed red lane that pulses through the 600ms window.
+          const t = (now - ar.createdAt) / (ar.flightStart - ar.createdAt);
+          const pulse = 0.45 + 0.45 * Math.sin(t * Math.PI * 4);
+          ctx.strokeStyle = `rgba(220, 50, 30, ${pulse})`;
+          ctx.lineWidth = 3;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(ex, ey);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.lineWidth = 1;
+        } else {
+          // In-flight — bright streak from src to current tip; trail fades.
+          const flightMs = (ar.expireAt - ar.flightStart);
+          const progress = Math.min(1, (now - ar.flightStart) / flightMs);
+          const tipX = sx + (ex - sx) * progress;
+          const tipY = sy + (ey - sy) * progress;
+          // Trail.
+          ctx.strokeStyle = 'rgba(240, 220, 150, 0.55)';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(tipX, tipY);
+          ctx.stroke();
+          // Bright head.
+          ctx.fillStyle = '#fff0a8';
+          ctx.beginPath();
+          ctx.arc(tipX, tipY, 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.lineWidth = 1;
+        }
+      }
+    }
     for (const f of game.fellowship) f.draw(ctx);
     for (const a of game.arrows) a.draw(ctx);
     if (game.troll) game.troll.draw(ctx);
@@ -5516,10 +7419,16 @@ function render() {
   if (game.state !== 'replay') for (const ghost of game.ghosts) ghost.draw(ctx);
   // Marsh companions — Sam (always passive follower) and Sméagol (sprite
   // flips between peaceful and lurking based on game.gollumMode).
-  if (game.state !== 'replay' && game.sam) game.sam.draw(ctx);
+  if (game.state !== 'replay' && game.sam &&
+      game.mode !== 'gate' && game.mode !== 'forest') {
+    game.sam.draw(ctx);
+  }
   if (game.state !== 'replay' && game.smeagol) {
     game.smeagol.sprite = game.gollumMode === 'gollum' ? SPRITES.gollum : SPRITES.smeagol;
-    game.smeagol.draw(ctx);
+    // In gate mode he's already been drawn earlier (under Frodo) — skip the
+    // late draw so we don't render two Sméagols stacked. Decorations below
+    // (red glint, safe-path hint) are L4-only and stay no-ops in gate mode.
+    if (game.mode !== 'gate') game.smeagol.draw(ctx);
     // Hostile-mode telltale: red glint above his head.
     if (game.gollumMode === 'gollum') {
       const t = performance.now();
@@ -5933,6 +7842,7 @@ function showMessage(text, btnLabel) {
   overlayBtn.classList.remove('hidden');
   overlayBtn.textContent = btnLabel;
   levelSelectEl.classList.add('hidden');
+  hideAlliesPanel();
   overlay.classList.remove('hidden');
 }
 
@@ -5965,13 +7875,68 @@ function buildLevelSelect() {
   });
 }
 
+// Main-menu allies row — each fellowship sprite next to their name. Drawn
+// onto small canvases (the sprite canvases are reused as drawImage sources
+// elsewhere, so we render into fresh canvases for the DOM to avoid stealing
+// them from the live game).
+const ALLIES_FOR_MENU = [
+  { sprite: 'frodo',    name: 'Frodo' },
+  { sprite: 'sam',      name: 'Sam' },
+  { sprite: 'smeagol',  name: 'Sméagol' },
+  { sprite: 'gandalf',  name: 'Gandalf' },
+  { sprite: 'aragorn',  name: 'Aragorn' },
+  { sprite: 'boromir',  name: 'Boromir' },
+  { sprite: 'legolas',  name: 'Legolas' },
+  { sprite: 'gimli',    name: 'Gimli' },
+];
+function buildAlliesPanel() {
+  const panel = document.createElement('div');
+  panel.id = 'allies-panel';
+  const heading = document.createElement('div');
+  heading.className = 'allies-heading';
+  heading.textContent = 'These are your allies — use arrow keys to move';
+  panel.appendChild(heading);
+  const row = document.createElement('div');
+  row.className = 'allies-row';
+  for (const a of ALLIES_FOR_MENU) {
+    const src = SPRITES[a.sprite];
+    if (!src) continue;
+    const cell = document.createElement('div');
+    cell.className = 'ally-cell';
+    const c = document.createElement('canvas');
+    c.width = src.width;
+    c.height = src.height;
+    c.getContext('2d').drawImage(src, 0, 0);
+    cell.appendChild(c);
+    const label = document.createElement('span');
+    label.textContent = a.name;
+    cell.appendChild(label);
+    row.appendChild(cell);
+  }
+  panel.appendChild(row);
+  return panel;
+}
+
 function returnToMenu() {
   game.state = 'menu';
   hideReplayControls();
   overlayText.textContent = 'LoTR-Man — Choose a Level';
   overlayBtn.classList.add('hidden');
+  // Refresh the allies panel each time the menu opens (sprite canvases get
+  // a fresh redraw — cheap, and survives sprite re-creation on level swap).
+  let existing = document.getElementById('allies-panel');
+  if (existing) existing.remove();
+  const panel = buildAlliesPanel();
+  overlay.insertBefore(panel, levelSelectEl);
   levelSelectEl.classList.remove('hidden');
   overlay.classList.remove('hidden');
+}
+
+// Hide the allies panel whenever the main-menu overlay isn't being shown
+// (otherwise it lingers behind the per-level intro overlay).
+function hideAlliesPanel() {
+  const existing = document.getElementById('allies-panel');
+  if (existing) existing.remove();
 }
 
 document.getElementById('menu-btn').addEventListener('click', returnToMenu);
@@ -5982,6 +7947,9 @@ overlayBtn.addEventListener('click', () => {
     resetPositions();
     game.state = 'playing';
   } else if (game.state === 'sam-coming') {
+    hideOverlay();
+    game.state = 'playing';
+  } else if (game.state === 'level-intro') {
     hideOverlay();
     game.state = 'playing';
   } else if (game.state === 'won' ||

@@ -164,6 +164,51 @@ canvas {
   display: none;
 }
 
+#allies-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 0 24px;
+  max-width: 640px;
+  width: 100%;
+}
+
+.allies-heading {
+  color: #e8c46b;
+  font-size: 14px;
+  letter-spacing: 2px;
+  text-align: center;
+  opacity: 0.9;
+}
+
+.allies-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 18px;
+}
+
+.ally-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #e6d9b8;
+  letter-spacing: 1px;
+}
+
+.ally-cell canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  width: 36px;
+  height: 36px;
+  background: rgba(26, 20, 8, 0.6);
+  border: 1px solid #3a2e18;
+  border-radius: 3px;
+}
+
 #level-select {
   display: grid;
   grid-template-columns: repeat(3, minmax(180px, 1fr));
