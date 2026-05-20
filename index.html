@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>LoTR-Man</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <header>
+      <h1>LoTR-Man</h1>
+      <div id="hud">
+        <span>Score: <b id="score">0</b></span>
+        <span>Lives: <b id="lives">3</b></span>
+        <span>Level: <b id="level">1</b></span>
+        <span id="timer-wrap" class="hidden">Time: <b id="timer">60</b>s</span>
+        <span id="ring-status"></span>
+        <button id="menu-btn" type="button">Menu (Esc)</button>
+      </div>
+    </header>
+    <canvas id="game" width="756" height="756"></canvas>
+    <div id="replay-controls" class="hidden">
+      <span class="replay-label">Replay</span>
+      <button id="next-level-btn" type="button">Next Level →</button>
+    </div>
+    <div id="overlay" class="hidden">
+      <div id="overlay-text"></div>
+      <div id="level-select" class="hidden"></div>
+      <button id="overlay-btn" class="hidden">Begin Journey</button>
+    </div>
+    <p class="hint">Arrow keys to move Frodo. Collect lembas to clear the level. Grab the One Ring for brief invisibility. Beware Gollum — he always knows where you are.</p>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Ant-Man: Trash Can Wars</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <header>
+      <h1>ANT-MAN <span class="sub">Trash Can Wars</span></h1>
+      <div id="hud">
+        <span>Score <b id="score">0</b></span>
+        <span>Lives <b id="lives">3</b></span>
+        <span>Level <b id="level">1</b></span>
+        <span>Sugar <b id="sugar-run">0</b></span>
+        <span class="bank">Bank <b id="sugar-bank">0</b></span>
+        <span id="combo-display"></span>
+        <button id="menu-btn" type="button">Menu (Esc)</button>
+      </div>
+      <div id="abilities">
+        <div class="ability" id="ab-pher">
+          <span class="ab-key">SHIFT</span>
+          <span class="ab-name">Pheromone</span>
+          <div class="ab-bar"><div class="ab-fill" id="pher-fill"></div></div>
+        </div>
+        <div class="ability" id="ab-sold">
+          <span class="ab-key">Q</span>
+          <span class="ab-name">Soldier</span>
+          <div class="ab-bar"><div class="ab-fill" id="sold-fill"></div></div>
+        </div>
+      </div>
+    </header>
+
+    <canvas id="game" width="756" height="756"></canvas>
+
+    <div id="overlay" class="hidden">
+      <div id="overlay-card">
+        <div id="overlay-text"></div>
+
+        <div id="title-menu" class="hidden">
+          <button id="play-btn" class="big-btn">START RUN</button>
+          <button id="shop-btn" class="big-btn ghost">Sugar Shop</button>
+          <button id="how-btn" class="big-btn ghost">How to Play</button>
+        </div>
+
+        <div id="shop-menu" class="hidden">
+          <h2>SUGAR SHOP</h2>
+          <p class="shop-bank">Bank: <b id="shop-bank">0</b> sugar</p>
+          <div id="upgrade-list"></div>
+          <button id="shop-back" class="big-btn ghost">Back</button>
+        </div>
+
+        <div id="howto" class="hidden">
+          <h2>HOW TO PLAY</h2>
+          <ul class="howto-list">
+            <li><b>Arrows / WASD</b> — scuttle through the trash</li>
+            <li><b>Eat crumbs</b> — clear the level</li>
+            <li><b>Sugar crystals</b> (blue) — banked between runs, spend in the Sugar Shop</li>
+            <li><b>SHIFT</b> — lay pheromone trail; termites that cross it slow down</li>
+            <li><b>Q</b> — call in a Soldier Ant that hunts the nearest termite</li>
+            <li><b>Avoid termites</b> — you have no bite. Run, slow, or kill from afar</li>
+            <li><b>Combos</b> — chain crumbs within 1.5s for score multipliers</li>
+          </ul>
+          <button id="howto-back" class="big-btn ghost">Back</button>
+        </div>
+
+        <div id="death-summary" class="hidden">
+          <h2 id="death-title">RUN OVER</h2>
+          <ul class="summary-list">
+            <li>Level reached: <b id="sum-level">1</b></li>
+            <li>Final score: <b id="sum-score">0</b></li>
+            <li>Sugar earned: <b id="sum-sugar">0</b></li>
+            <li>Best ever: <b id="sum-best">0</b></li>
+          </ul>
+          <button id="to-shop-btn" class="big-btn">Spend Sugar &rarr;</button>
+          <button id="retry-btn" class="big-btn ghost">Run Again</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# Local editor / tool settings — not for sharing
+.claude/
+
+# OS junk files
+.DS_Store
+Thumbs.db
+
+# Editor backup files
+*~
+*.swp
