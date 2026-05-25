@@ -186,14 +186,13 @@ function buildAmonHenLayout() {
   set(16, 25, 'b');
   log3(14, 26);
 
-  // Rows 27-32: staircase + log just *before* the ring tile (10,30) so Frodo
-  // has to approach the ring laterally, not from straight above.
+  // Rows 27-32: staircase + log section in the mid-forest gauntlet.
   set(6, 27, 'O'); set(7, 27, 'O');
   set(11, 27, 'b');
   set(13, 28, 'O'); set(14, 28, 'O');
   set(4, 29, 'b');
   set(16, 29, 'O');
-  log3(6, 30);                           // log at (6-8, 30) — ring is at (10,30)
+  log3(6, 30);                           // log at (6-8, 30)
   set(13, 30, 'b');
   set(5, 31, 'O'); set(6, 31, 'O');
   set(15, 31, 'b');
@@ -631,40 +630,70 @@ function buildHennethAnnunLayout() {
   for (let x = 0; x < cols; x++) { g[0][x] = '#'; g[rows - 1][x] = '#'; }
   for (let y = 0; y < rows; y++) { g[y][0] = '#'; g[y][cols - 1] = '#'; }
 
-  // Procedural scatter of trees + bushes + impassable rocks through the
-  // middle band. Math.random per tile (re-rolled per page load) so clusters
-  // of the same type can form — adjacent trees, bush clumps, rock piles all
-  // valid. Densities: ~14% trees, ~20% bushes, ~8% impassable rocks.
+  // Procedural scatter of trees + bushes through the middle band. The dark
+  // 'X' impassable-rock tiles were reading as pools of water against the
+  // mossy floor, so all impassables are trees now. Densities: ~22% trees,
+  // ~20% bushes (the old rock budget rolled into trees).
   for (let y = 4; y < rows - 5; y++) {
     for (let x = 1; x < cols - 1; x++) {
       const h = Math.random();
-      if (h < 0.14) g[y][x] = 'O';
-      else if (h < 0.34) g[y][x] = 'c';
-      else if (h < 0.42) g[y][x] = 'X';
+      if (h < 0.22) g[y][x] = 'O';
+      else if (h < 0.42) g[y][x] = 'c';
     }
   }
 
   // Bottom 4 playable rows — bushy with open lanes so the player can pick
-  // a route out of the spawn pocket. Trees + rocks are sparse here (much
-  // less than in the middle band) so neither side is walled off. Bushes
-  // still dominate, giving cover wherever they choose to step.
+  // a route out of the spawn pocket. Trees stay sparse so neither side is
+  // walled off. Bushes still dominate, giving cover wherever they choose
+  // to step. Rocks were rolled into trees for the same readability reason.
   for (let y = rows - 5; y < rows - 1; y++) {
     for (let x = 1; x < cols - 1; x++) {
       const h = Math.random();
-      if (h < 0.08) g[y][x] = 'O';      // ~8% trees
-      else if (h < 0.50) g[y][x] = 'c'; // ~42% bushes
-      else if (h < 0.55) g[y][x] = 'X'; // ~5% rocks
-      // else: open floor (~45%)
+      if (h < 0.13) g[y][x] = 'O';      // ~13% trees (was 8% trees + 5% rocks)
+      else if (h < 0.55) g[y][x] = 'c'; // ~42% bushes
+      // else: open floor
     }
   }
 
-  // Faramir's overlook — open clearing framed by trees at the top of the map.
+  // Faramir's overlook — open rocky shelf at the top of the map. No trees
+  // above the V; the elevation reads "high stone ridge" via a different
+  // floor tint in the renderer.
   const goalX = 12, goalY = 2;
-  for (let dx = -3; dx <= 3; dx++) {
-    if (Math.abs(dx) >= 2) g[1][goalX + dx] = 'O';
-  }
-  g[3][goalX - 3] = 'O'; g[3][goalX + 3] = 'O';
   g[goalY][goalX] = '>';
+
+  // Final chokepoint — a very wide, flat inverted "V" of trees pointing at
+  // the goal. The base of the V is a near-full-width tree line spanning
+  // cols 2–22, leaving ONLY col 1 (farthest left) and col 23 (farthest
+  // right) open. Above the base, shoulders + apex give the silhouette its
+  // V shape so the player can read "go around the peak."
+  // Row 4 — apex (3-tile peak): cols 11,12,13
+  // Row 5 — shoulders splayed out: cols 8,9,10 and 14,15,16
+  // Row 6 — flat base: cols 2–7 and 17–22 (only col 1 and col 23 passable)
+  // Tiles are 'X' (impassable rock) rather than 'O' (tree) on purpose:
+  // Oliphaunts trample treeTiles into floor as they charge, which would
+  // collapse this chokepoint. impassableHillTiles are NOT in the trample
+  // loop, so the V survives every Oliphaunt charge — the player can rely
+  // on it as permanent terrain.
+  for (const x of [11, 12, 13]) g[4][x] = 'X';
+  for (const x of [8, 9, 10, 14, 15, 16]) g[5][x] = 'X';
+  for (let x = 2; x <= 7; x++) g[6][x] = 'X';
+  for (let x = 17; x <= 22; x++) g[6][x] = 'X';
+  // Guarantee the edge corridors stay walkable — procedural scatter could
+  // otherwise drop a tree at col 1 or col 23 and seal the level off.
+  for (let y = 4; y <= 10; y++) {
+    if (g[y][1]       !== '#') g[y][1]       = '.';
+    if (g[y][cols - 2] !== '#') g[y][cols - 2] = '.';
+  }
+  // Wipe everything (trees, bushes, rocks) out of rows 1–3 above the V. The
+  // rocky ridge is an open shelf — no forest growth survives this high up.
+  // The renderer tints rows 0–5 with rocky-stone colours to sell the
+  // elevation. The V itself (rows 4–6) is preserved by running this BEFORE
+  // it would matter and only touching rows 1–3.
+  for (let y = 1; y <= 3; y++) {
+    for (let x = 1; x < cols - 1; x++) {
+      if (g[y][x] === 'O' || g[y][x] === 'X' || g[y][x] === 'c') g[y][x] = '.';
+    }
+  }
 
   // Ring pickup — roughly halfway up, in a small clearing so it's spottable.
   const ringX = 12, ringY = 20;
@@ -697,6 +726,264 @@ function buildHennethAnnunLayout() {
 }
 const MAZE_HENNETH_ANNUN = buildHennethAnnunLayout();
 
+// Level 7 — Osgiliath. Rectangular 90×22 ruin: Frodo + Faramir's escort march
+// left-to-right through dense Gondor ruins, cross a river bridge at the centre,
+// and reach the sewer gate on the far east. Nazgûl streak overhead; on every
+// other pass a building collapses sending rubble onto the street. Stay in
+// Faramir's escort radius to survive. See L7.md for the full design.
+
+// Zigzag corridor layout. The west bank forces the player north → center →
+// south → center, the east bank mirrors south → center → north → sewer.
+// Buildings ('M') fill every dead zone so the map feels like a city, not a
+// cavern. Connectors (2-col vertical passages) are the only routes between
+// the north/south lanes and the center band.
+function buildOsgiliathLayout() {
+  const cols = 90, rows = 22;
+
+  // River band
+  const riverL = 40, riverR = 52;
+  const bridgeTop = 8, bridgeBot = 12; // bridge rows match center corridor
+
+  const g = Array.from({ length: rows }, () => new Array(cols).fill('#'));
+  const inb = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows;
+
+  // Carve a rectangle as open floor (or any token).
+  const carve = (x0, y0, w, h, t = '.') => {
+    for (let y = y0; y < y0 + h; y++)
+      for (let x = x0; x < x0 + w; x++)
+        if (inb(x, y)) g[y][x] = t;
+  };
+  // Stamp marble building walls onto '#' cells only.
+  const bldg = (x0, y0, w, h) => {
+    for (let y = y0; y < y0 + h; y++)
+      for (let x = x0; x < x0 + w; x++)
+        if (inb(x, y) && g[y][x] === '#') g[y][x] = 'M';
+  };
+
+  // ── River & bridge ──────────────────────────────────────────────────────
+  for (let y = 1; y <= 20; y++)
+    for (let x = riverL; x <= riverR; x++)
+      g[y][x] = (y >= bridgeTop && y <= bridgeBot) ? 'B' : '~';
+  for (let x = riverL; x <= riverR; x++) {
+    if (inb(x, bridgeTop - 1)) g[bridgeTop - 1][x] = 'w'; // row 7
+    if (inb(x, bridgeBot + 1)) g[bridgeBot + 1][x] = 'w'; // row 13
+  }
+
+  // ── West bank ───────────────────────────────────────────────────────────
+  // Left vertical corridor — spawn zone and first connector (cols 1-6, rows 3-17)
+  carve(1, 3, 6, 15);
+
+  // Zone W1: north lane cols 7-15 rows 3-6; south lane rows 14-17
+  carve(7,  3, 9, 4); // north lane W1
+  carve(7, 14, 9, 4); // south lane W1
+  // Zone W1 center (cols 7-14, rows 7-13) — four 3×3 buildings with cross alleys.
+  carve(7, 10, 8, 1);   // horizontal alley at row 10 (north↔south shortcut)
+  carve(10, 7, 2, 7);   // vertical alley at cols 10-11 (connects lanes)
+  bldg(7, 7, 3, 3);     // W1-top-left
+  bldg(12, 7, 3, 3);    // W1-top-right
+  bldg(7, 11, 3, 3);    // W1-bot-left
+  bldg(12, 11, 3, 3);   // W1-bot-right
+
+  // Connector A: cols 15-16, rows 3-17
+  carve(15, 3, 2, 15);
+
+  // Zone W2: center corridor cols 17-25 rows 8-12
+  carve(17, 8, 9, 5);
+  // W2 north: two buildings with 1-tile alley at col 21
+  carve(21, 3, 1, 5);
+  bldg(17, 3, 4, 5);
+  bldg(22, 3, 4, 5);
+  // W2 south: two buildings with 1-tile alley at col 21
+  carve(21, 13, 1, 5);
+  bldg(17, 13, 4, 5);
+  bldg(22, 13, 4, 5);
+
+  // Connector B: cols 25-26, rows 3-17
+  carve(25, 3, 2, 15);
+
+  // Zone W3: north lane cols 27-34 rows 3-6; south lane rows 14-17
+  carve(27,  3, 8, 4); // north lane W3
+  carve(27, 14, 8, 4); // south lane W3
+  // W3 center (cols 27-33, rows 7-13) — four 3×3 buildings with cross alleys
+  carve(27, 10, 7, 1);  // horizontal alley at row 10
+  carve(30, 7, 1, 7);   // vertical alley at col 30
+  bldg(27, 7, 3, 3);    bldg(31, 7, 3, 3);   // W3 top pair
+  bldg(27, 11, 3, 3);   bldg(31, 11, 3, 3);  // W3 bottom pair
+
+  // Connector C: cols 34-35, rows 3-17
+  carve(34, 3, 2, 15);
+
+  // Bridge approach: cols 36-39, rows 8-12 (walkable center)
+  carve(36, 8, 4, 5);
+  // Bridge approach walls — split into upper/lower bands with a 1-tile alley
+  carve(36, 5, 4, 1);   // horizontal alley at row 5 (north block)
+  bldg(36, 3, 4, 2);    bldg(36, 6, 4, 2);   // north approach: 2 flat buildings
+  carve(36, 15, 4, 1);  // horizontal alley at row 15 (south block)
+  bldg(36, 13, 4, 2);   bldg(36, 16, 4, 2);  // south approach: 2 flat buildings
+
+  // ── East bank ───────────────────────────────────────────────────────────
+  // Bridge exit: cols 53-57, rows 8-12 (walkable center)
+  carve(53, 8, 5, 5);
+  // Bridge exit walls — split with horizontal alleys
+  carve(53, 5, 5, 1);   // alley at row 5
+  bldg(53, 3, 5, 2);    bldg(53, 6, 5, 2);   // north exit: 2 buildings
+  carve(53, 15, 5, 1);  // alley at row 15
+  bldg(53, 13, 5, 2);   bldg(53, 16, 5, 2);  // south exit: 2 buildings
+
+  // Connector D: cols 57-58, rows 3-17
+  carve(57, 3, 2, 15);
+
+  // Zone E1: south lane first (mirror west). cols 59-66 rows 14-17; north lane rows 3-6
+  carve(59,  3, 8, 4); // north lane E1
+  carve(59, 14, 8, 4); // south lane E1
+  // E1 center (cols 59-65, rows 7-13) — four 3×3 buildings with cross alleys
+  carve(59, 10, 7, 1);  // horizontal alley at row 10
+  carve(62, 7, 1, 7);   // vertical alley at col 62
+  bldg(59, 7, 3, 3);    bldg(63, 7, 3, 3);   // E1 top pair
+  bldg(59, 11, 3, 3);   bldg(63, 11, 3, 3);  // E1 bottom pair
+
+  // Connector E: cols 66-67, rows 3-17
+  carve(66, 3, 2, 15);
+
+  // Zone E2: center corridor cols 68-75 rows 8-12
+  carve(68, 8, 8, 5);
+  // E2 north: two buildings with 1-tile alley at col 72
+  carve(72, 3, 1, 5);
+  bldg(68, 3, 4, 5);    bldg(73, 3, 3, 5);
+  // E2 south: two buildings with 1-tile alley at col 72
+  carve(72, 13, 1, 5);
+  bldg(68, 13, 4, 5);   bldg(73, 13, 3, 5);
+
+  // Connector F: cols 75-76, rows 3-17
+  carve(75, 3, 2, 15);
+
+  // Zone E3: north lane cols 77-84 rows 3-6; south lane rows 14-17
+  carve(77,  3, 8, 4); // north lane E3
+  carve(77, 14, 8, 4); // south lane E3
+  // E3 center (cols 77-83, rows 7-13) — four 3×3 buildings with cross alleys
+  carve(77, 10, 7, 1);  // horizontal alley at row 10
+  carve(80, 7, 1, 7);   // vertical alley at col 80
+  bldg(77, 7, 3, 3);    bldg(81, 7, 3, 3);   // E3 top pair
+  bldg(77, 11, 3, 3);   bldg(81, 11, 3, 3);  // E3 bottom pair
+
+  // Connector G: cols 84-85, rows 3-17
+  carve(84, 3, 2, 15);
+
+  // Sewer approach: cols 85-88, rows 8-12
+  carve(85, 8, 4, 5);
+
+  // Sewer gate: cols 87-88, rows 9-11
+  for (let y = 9; y <= 11; y++) for (let x = 87; x <= 88; x++) if (inb(x, y)) g[y][x] = '>';
+
+  // ── Rubble cover (hide bushes, 'h') in corridors ───────────────────────
+  const bushPts = [
+    // Left corridor
+    [3, 5], [5, 7], [2, 13], [4, 15],
+    // North lane W1
+    [9, 4], [12, 4], [14, 4],
+    // South lane W1
+    [9, 15], [12, 15], [14, 16],
+    // W1 cross-alleys (new shortcuts through city block)
+    [10, 8], [11, 12], [8, 10], [13, 10],
+    // Connector A
+    [15, 7], [16, 13],
+    // Center W2
+    [19, 9], [22, 10], [24, 11],
+    // W2 vertical alleys (col 21)
+    [21, 4], [21, 15],
+    // Connector B
+    [25, 8], [26, 14],
+    // North lane W3
+    [28, 4], [31, 4], [33, 5],
+    // South lane W3
+    [28, 15], [31, 15], [33, 16],
+    // W3 cross-alleys
+    [29, 8], [32, 12], [28, 10], [32, 10],
+    // Connector C
+    [34, 8], [35, 14],
+    // Bridge approach (including alley rows)
+    [37, 5], [38, 5], [37, 15], [38, 15],
+    [37, 9], [38, 11],
+    // Bridge planks (sparse cover on the exposed crossing)
+    [42, 9], [44, 10], [46, 9], [48, 11], [50, 10],
+    // Bridge exit (including alley rows)
+    [54, 5], [55, 5], [54, 15], [55, 15],
+    [54, 9], [56, 11],
+    // Connector D
+    [57, 8], [58, 13],
+    // North/South lanes E1
+    [60, 4], [63, 4], [65, 5],
+    [60, 15], [63, 16], [65, 15],
+    // E1 cross-alleys
+    [61, 8], [64, 12], [60, 10], [64, 10],
+    // Connector E
+    [66, 9], [67, 13],
+    // Center E2
+    [70, 9], [73, 10], [74, 11],
+    // E2 vertical alleys (col 72)
+    [72, 4], [72, 15],
+    // Connector F
+    [75, 8], [76, 14],
+    // North/South lanes E3
+    [78, 4], [81, 4], [83, 5],
+    [78, 15], [81, 15], [83, 16],
+    // E3 cross-alleys
+    [79, 8], [82, 12], [78, 10], [82, 10],
+    // Connector G
+    [84, 9], [85, 13],
+    // Sewer approach
+    [86, 10],
+  ];
+  for (const [cx, cy] of bushPts)
+    if (inb(cx, cy) && g[cy][cx] === '.') g[cy][cx] = 'h';
+
+  // Bridge planks — place a few bush tiles on actual 'B' tiles too
+  for (const [cx, cy] of [[43, 8], [47, 12], [49, 9]])
+    if (inb(cx, cy) && g[cy][cx] === 'B') g[cy][cx] = 'h';
+
+  // ── Wade water ('w') pools ──────────────────────────────────────────────
+  // Flooded courtyards in center corridors
+  for (const [wx, wy, ww, wh] of [
+    [18, 9, 2, 2],   // center W2 puddle
+    [22, 8, 2, 2],   // center W2 puddle
+    [69, 9, 2, 2],   // center E2 puddle
+    [72, 10, 2, 2],  // center E2 puddle
+    [85, 9, 2, 3],   // sewer wade approach
+  ]) {
+    for (let y = wy; y < wy + wh; y++)
+      for (let x = wx; x < wx + ww; x++)
+        if (inb(x, y) && g[y][x] === '.') g[y][x] = 'w';
+  }
+
+  // ── Torches ('t') — on '#' wall tiles adjacent to corridors ────────────
+  for (const [tx, ty] of [
+    // Zone boundary walls — torches light the corridor entrances
+    [7, 7], [7, 13],         // west face of W1 center block
+    [15, 7], [16, 13],       // connector A mouth
+    [17, 7], [17, 13],       // east face of W2 north/south
+    [25, 7], [26, 13],       // connector B mouth
+    [27, 7], [27, 13],       // west face of W3 center block
+    [34, 7], [35, 13],       // connector C mouth
+    [36, 7], [36, 13],       // bridge approach north/south
+    [57, 7], [58, 13],       // connector D mouth
+    [59, 7], [59, 13],       // west face of E1 center block
+    [66, 7], [67, 13],       // connector E mouth
+    [68, 7], [68, 13],       // E2 block faces
+    [75, 7], [76, 13],       // connector F mouth
+    [77, 7], [77, 13],       // west face of E3 center block
+    [84, 7], [85, 13],       // connector G mouth
+  ]) {
+    if (inb(tx, ty) && g[ty][tx] === 'M') g[ty][tx] = 't';
+  }
+
+  // ── Spawn markers ────────────────────────────────────────────────────────
+  g[10][2] = 'F'; // Frodo (Sam layered on same tile)
+  g[12][4] = 'm'; // Sméagol — left corridor, slightly south
+
+  return g.map(row => row.join(''));
+}
+const MAZE_OSGILIATH = buildOsgiliathLayout();
+
 // Sméagol's scripted guide-path waypoints (passive mode). He BFSes from one
 // waypoint to the next, advancing the index when reached. Anchors are kept
 // hazard-free by buildDeadMarshLayout so the BFS always has clean targets.
@@ -714,8 +1001,8 @@ const DEAD_MARSH_GUIDE_PATH = [
 // Player is always Frodo. Levels not yet designed use the procedural fallback.
 const LEVELS = [
   {
-    name: 'Strider',
-    subtitle: "Balin's Tomb",
+    name: "Balin's Tomb",
+    subtitle: 'Level 1 — Strider',
     blurb: "The fellowship is trapped in the Chamber of Mazarbul. Survive sixty seconds. Goblins pour in from the south door — ten at the start and another every second. The fellowship hold the line.",
     winCondition: 'Survive for 60 seconds.',
     maze: MAZE_BALINS_TOMB,
@@ -797,8 +1084,8 @@ const LEVELS = [
     finaleGandalfLine: 'We must get out of here, follow me!',
   },
   {
-    name: 'Gandalf',
-    subtitle: 'The Bridge of Khazad-dûm',
+    name: 'The Bridge of Khazad-dûm',
+    subtitle: 'Level 2 — Gandalf',
     blurb: "A Balrog awakens in the deep. Race across the bridge before the dark fire catches you. Falling into the chasm is death.",
     winCondition: 'Reach the other end of the bridge.',
     maze: MAZE_KHAZAD_DUM,
@@ -864,8 +1151,8 @@ const LEVELS = [
     ],
   },
   {
-    name: 'Boromir',
-    subtitle: 'Amon Hen — the Fall of Lurtz',
+    name: "Boromir's Betrayal",
+    subtitle: 'Level 3 — Amon Hen',
     blurb: "Boromir hunts you, mad for the Ring. Gather lembas for the long road ahead — without enough, Frodo will starve and the boats won't take him. Taking the Ring summons the uruk-hai; Boromir will pause in horror, but only for a moment.",
     winCondition: 'Get to the boats — after collecting enough lembas for the trip.',
     maze: MAZE_AMON_HEN,
@@ -883,7 +1170,7 @@ const LEVELS = [
     boromirSprintIntervalMs: 10000,
     boromirSprintDurationMs: 3000,
     boromirSprintSpeed: SPEED_FRODO * 1.3,
-    ringTile: { x: 10, y: 30 },
+    ringTile: { x: 10, y: 56 },
     // Frodo can't board a boat until he's gathered this many lembas — the
     // gate that forces the player off the easy north-south spine, since the
     // Ring itself is free to grab whenever.
@@ -1047,7 +1334,7 @@ const LEVELS = [
     name: 'Henneth Annûn',
     subtitle: 'Level 6 — Faramir',
     blurb: "The Haradrim are ambushed in the woods of Ithilien. Gondor's arrows fly from the bushes, Oliphaunts trample lanes through the trees, and panicked southerners run wild. Reach Faramir's overlook with Sam alive — every threat is telegraphed, but the chaos overlaps. Pick your lanes.",
-    winCondition: "Get to the safety of Faramir's Ridge!\nHide in bushes to break Haradrim line of sight.",
+    winCondition: "Get to the safety of Faramir's Ridge!\nHide in bushes to break Haradrim line of sight.\nWatch out for Gondorian Arrows!",
     mode: 'forest',
     maze: MAZE_HENNETH_ANNUN,
     cols: 25,
@@ -1066,7 +1353,7 @@ const LEVELS = [
     // Arrow lane tunables. Every bush is an equal arrow source. One arrow
     // spawns every arrowIntervalMs from a random bush, so the total
     // arrow rate is 1000 / arrowIntervalMs per second.
-    arrowIntervalMs: 20,              // ~50 arrows/sec from across all bushes
+    arrowIntervalMs: 400,             // ~2.5 arrows/sec from across all bushes
     arrowTelegraphMs: 600,            // dodge window
     arrowFlightMs: 200,               // flight duration end-to-end
     arrowMinLen: 6,
@@ -1100,9 +1387,103 @@ const LEVELS = [
     enemyType: 'haradrim',
     hasGollum: false,
   },
-  { name: "Shelob's Lair",     subtitle: 'Level 7', blurb: '(coming soon)', enemyType: 'orc', enemyCount: 5, enemySpeed: 1.7, lembasCount: 9, gollumSpeed: 1.7, hasGollum: true },
-  { name: 'Mordor',            subtitle: 'Level 8', blurb: '(coming soon)', enemyType: 'orc', enemyCount: 6, enemySpeed: 1.8, lembasCount: 9, gollumSpeed: 1.8, hasGollum: true },
-  { name: 'Mount Doom',        subtitle: 'Level 9', blurb: '(coming soon)', enemyType: 'orc', enemyCount: 6, enemySpeed: 1.8, lembasCount: 10, gollumSpeed: 1.9, hasGollum: true },
+  {
+    name: 'Osgiliath',
+    subtitle: 'Level 7 — Faramir & Sméagol',
+    blurb: "Frodo shadows Faramir's escort through ruined Osgiliath. Orcs erupt from buildings. Nazgûl pass overhead — every other strike collapses a building, raining rubble onto the street. Cross the bridge. Reach the sewer gate.",
+    winCondition: "Reach the sewer gate at the far east.\nStay inside Faramir's escort radius — it's your only cover during Nazgûl passes.\nWhen a building collapses, rubble falls in 0.5 s. Move or die.",
+    maze: MAZE_OSGILIATH,
+    theme: 'osgiliath',
+    mode: 'osgiliath',
+    cols: 90,
+    rows: 22,
+    viewportCols: 30,
+    viewportRows: 22,
+    spawnTile:    { x: 2,  y: 10 },
+    samSpawnTile: { x: 2,  y: 10 },
+    goalTile:     { x: 86, y: 10 },
+    formationSpeed: SPEED_FRODO * 0.22,
+    formationSpawns: [
+      { x: 5, y: 10, who: 'faramir', role: 'osg-escort' },
+      { x: 4, y: 9,  who: 'ranger',  role: 'osg-escort' },
+      { x: 4, y: 11, who: 'ranger',  role: 'osg-escort' },
+      { x: 6, y: 9,  who: 'ranger',  role: 'osg-escort' },
+      { x: 6, y: 11, who: 'ranger',  role: 'osg-escort' },
+      { x: 7, y: 9,  who: 'ranger',  role: 'osg-escort' },
+      { x: 7, y: 11, who: 'ranger',  role: 'osg-escort' },
+    ],
+    // Faramir leads; rangers hold diamond formation around him.
+    // Each waypoint is the leader's target tile; rangers offset from leader.
+    // Zigzag path: start-center → north → center → south → center →
+    // bridge → south → center → north → sewer. Matches the corridor design.
+    formationWaypoints: [
+      { x:  6, y:  5 }, // up into north lane W1
+      { x: 14, y:  5 }, // east through north lane W1
+      { x: 15, y: 10 }, // connector A: down to center
+      { x: 24, y: 10 }, // east through center W2
+      { x: 25, y: 15 }, // connector B: down to south lane
+      { x: 33, y: 15 }, // east through south lane W3
+      { x: 34, y: 10 }, // connector C: up to bridge approach
+      { x: 38, y: 10 }, // bridge approach
+      { x: 46, y: 10 }, // mid-bridge
+      { x: 53, y: 10 }, // bridge exit
+      { x: 57, y: 15 }, // connector D: down to south lane
+      { x: 65, y: 15 }, // east through south lane E1
+      { x: 66, y: 10 }, // connector E: up to center
+      { x: 74, y: 10 }, // east through center E2
+      { x: 75, y:  5 }, // connector F: up to north lane
+      { x: 83, y:  5 }, // east through north lane E3
+      { x: 84, y: 10 }, // connector G: down to sewer approach
+      { x: 86, y: 10 }, // sewer
+    ],
+    escortRadius: 6,                     // Manhattan tiles — safe zone around any ranger
+    formationPauseFightRadius: 5,        // orc within this → formation halts
+    formationResumeRadius: 8,
+    smeagolSpawnTile: { x: 4, y: 12 },  // fallback if 'm' marker missing
+    smeagolTetherSlack: 1,
+    smeagolSpeed: SPEED_FRODO * 0.55,
+    orcSpawnIntervalMs: 900,
+    orcSpawnIntervalMinMs: 350,
+    orcSpawnAccelMs: 20000,
+    orcSpeed: SPEED_FRODO * 0.85,
+    orcMaxOnMap: 30,
+    // Orcs from east (the river side) and west (behind the formation).
+    // East spawns at connectors so they immediately have a path inward.
+    orcFronts: [
+      { type: 'edge', edge: 'west', yMin: 3,  yMax: 17, weight: 0.8 },
+      { type: 'edge', edge: 'east', yMin: 8,  yMax: 12, weight: 1.2 },
+    ],
+    // Position-gated Nazgûl sweeps. Odd-indexed (0,2,4) = hide-or-die only.
+    // Even-indexed (1,3) = hide-or-die + random building collapses.
+    nazgulSweeps: [
+      { trigger: 'frodoX>=', value: 20, label: 'first sweep' },
+      { trigger: 'frodoX>=', value: 32, label: 'second sweep — building hit' },
+      { trigger: 'frodoX>=', value: 46, label: 'third sweep — bridge' },
+      { trigger: 'frodoX>=', value: 63, label: 'fourth sweep — building hit' },
+      { trigger: 'frodoX>=', value: 79, label: 'fifth sweep — final approach' },
+    ],
+    nazgulWarningMs: 2000,
+    nazgulSweepMs: 1120,
+    nazgulRubbleWarningMs: 350,           // very fast rubble — react or die
+    coverIncludesFormation: true,        // being near a ranger counts as cover
+    orcTargets: ['rangers', 'smeagol', 'frodo'],
+    enemyType: 'orc',
+    hasGollum: false,
+    wadeSpeedMul: 0.7,
+  },
+  { name: 'Cirith Ungol',      subtitle: 'Level 8',  blurb: '(coming soon)', enemyType: 'orc', enemyCount: 6, enemySpeed: 1.8, lembasCount: 9,  gollumSpeed: 1.8, hasGollum: true },
+  { name: "Shelob's Lair",     subtitle: 'Level 9',  blurb: '(coming soon)', enemyType: 'orc', enemyCount: 6, enemySpeed: 1.8, lembasCount: 9,  gollumSpeed: 1.8, hasGollum: true },
+  { name: 'The Tower',         subtitle: 'Level 10', blurb: '(coming soon)', enemyType: 'orc', enemyCount: 6, enemySpeed: 1.8, lembasCount: 10, gollumSpeed: 1.9, hasGollum: true },
+  { name: 'Mordor',            subtitle: 'Level 11', blurb: '(coming soon)', enemyType: 'orc', enemyCount: 7, enemySpeed: 1.9, lembasCount: 10, gollumSpeed: 1.9, hasGollum: true },
+  { name: 'Mount Doom',        subtitle: 'Level 12', blurb: '(coming soon)', enemyType: 'orc', enemyCount: 7, enemySpeed: 2.0, lembasCount: 11, gollumSpeed: 2.0, hasGollum: true },
+];
+
+// L7 — spoken on each ranger death (cycled by fall order).
+const RANGER_LAST_WORDS = [
+  'For Gondor!',
+  'Tell my brother… I held.',
+  'The west remembers…',
+  'Hold… the line…',
 ];
 
 const DIRS = {
@@ -1218,19 +1599,21 @@ const SPR_GOLLUM = [
 // Sméagol — peaceful pose, slightly upright, eyes softer (no harsh black
 // pupils), hands tucked under chin. Distinct from hostile Gollum so the player
 // can read the mode at a glance.
+// Sméagol — large round paired eyes (his most iconic feature), bald wide cranium,
+// gaunt sunken cheeks, grimace mouth, thin hunched body.
 const SPR_SMEAGOL = [
-  '...pppppp...',
-  '..pPPpppPPp.',
-  '.pPpppppppPp',
-  '.pPwPkkPwwPp',
-  '.pPwwkkwwPp.',
-  '..pPpppppP..',
-  '..pPPppPPp..',
-  '..ppPPPPpp..',
-  '..pppPPppp..',
-  '...pppppp...',
-  '...pp..pp...',
-  '...pp..pp...',
+  '....pppp....',   // bald dome
+  '..ppPPPPpp..',   // wide cranium (bigger than normal)
+  '.pPppppppPp.',   // upper face
+  '.pPwwwPwwwp.',   // BIG eyes: left=www (cols 3-5), right=www (cols 7-9)
+  '.pPwwkPkwwp.',   // pupils at inner edge of each eye — intense stare
+  '..pPPppPPp..',   // gaunt cheeks
+  '..ppPkkPpp..',   // thin grimace mouth
+  '...pppppp...',   // chin / neck
+  '..pp.pp.pp..',   // thin arms out (holding rope)
+  '..pp.pp.pp..',   // body/waist
+  '...pp..pp...',   // legs
+  '...pp..pp...',   // bare feet
 ];
 
 const SPR_RING = [
@@ -1600,7 +1983,17 @@ function buildSprites() {
   SPRITES.legolas = makeSprite(SPR_LEGOLAS);
   SPRITES.gimli = makeSprite(SPR_GIMLI);
   SPRITES.aragorn = makeSprite(SPR_ARAGORN);
+  // Faramir — Ranger of Ithilien. Reuses Aragorn's silhouette with a
+  // mossy Ithilien-green cloak overlay so he reads as Gondor's southern
+  // ranger captain rather than the king-in-exile.
+  SPRITES.faramir = makeTintedSprite(SPRITES.aragorn, '#2a4a28', 0.55);
+  // L7 — anonymous Ithilien rangers. Brown-hood tint, distinct from Faramir
+  // so the player can spot the captain at a glance.
+  SPRITES.ranger = makeTintedSprite(SPRITES.aragorn, '#3a2a18', 0.5);
   SPRITES.caveTroll = makeSprite(SPR_CAVE_TROLL, TILE * 2.4 / 12);
+  // L7 orc color variants: light green / dark green (base orc is medium green).
+  SPRITES.orcLight = makeTintedSprite(SPRITES.orc, '#7acc4a', 0.55);
+  SPRITES.orcDark  = makeTintedSprite(SPRITES.orc, '#0c1f08', 0.65);
 }
 
 // ---------- Maze generation ----------
@@ -1945,11 +2338,23 @@ class Entity {
 class Orc extends Entity {
   constructor(tx, ty, speed, sprite) {
     super(tx, ty, speed, sprite);
+    this.osgTarget = null; // L7: set each tick to the nearest target entity
+    this.spawnMs = performance.now(); // L7: random-walk for 3 s after spawn
   }
 
   ai(maze) {
     if (!this.atCenter()) return;
     if (this.tx === this.lastDecisionTile.x && this.ty === this.lastDecisionTile.y) return;
+
+    // L7 Osgiliath — BFS to assigned nearest target (ranger/smeagol/frodo).
+    if (game.mode === 'osgiliath' && this.osgTarget) {
+      const next = bfsNextStep(maze, this.tx, this.ty,
+        this.osgTarget.tx, this.osgTarget.ty, tileBlockedForEnemy);
+      if (next) {
+        this.nextDir = { x: next.x - this.tx, y: next.y - this.ty };
+        return;
+      }
+    }
 
     // Leash: when configured (L2), orcs more than `goblinLeashTiles` columns
     // away from Frodo (horizontal only — vertical is unrestricted) BFS toward
@@ -2249,6 +2654,22 @@ class Smeagol extends Entity {
     const stopped = this.dir.x === 0 && this.dir.y === 0;
     if (!stopped && this.tx === this.lastDecisionTile.x && this.ty === this.lastDecisionTile.y) return;
 
+    // L7 Osgiliath — always track Faramir closely; BFS whenever more than
+    // smeagolTetherSlack tiles away, stop only when right beside him.
+    if (game.mode === 'osgiliath' && game.osgFormation && game.osgFormation.units.length > 0) {
+      const leader = game.osgFormation.units[0];
+      const d = Math.abs(this.tx - leader.tx) + Math.abs(this.ty - leader.ty);
+      const slack = LEVELS[game.level - 1]?.smeagolTetherSlack ?? 1;
+      if (d > slack) {
+        const next = bfsNextStep(maze, this.tx, this.ty, leader.tx, leader.ty, tileBlockedForEnemy);
+        if (next) this.nextDir = { x: next.x - this.tx, y: next.y - this.ty };
+        else this.nextDir = { x: 0, y: 0 };
+      } else {
+        this.nextDir = { x: 0, y: 0 };
+      }
+      return;
+    }
+
     // Leash — Sméagol is never allowed to drift more than 5 Manhattan tiles
     // from Frodo. If the leash is taut, override whatever the active mode
     // would target and BFS back toward him. Same predicate as
@@ -2399,9 +2820,10 @@ class Fellow extends Entity {
     if (this.dir.x !== 0 || this.dir.y !== 0) {
       this.facing = { x: this.dir.x, y: this.dir.y };
     }
-    if (this.role === 'aragorn') return this.aiAragorn(maze);
-    if (this.role === 'gimli')   return this.aiGimli(maze);
-    if (this.role === 'escort')  return this.aiEscort(maze);
+    if (this.role === 'aragorn')    return this.aiAragorn(maze);
+    if (this.role === 'gimli')      return this.aiGimli(maze);
+    if (this.role === 'escort')     return this.aiEscort(maze);
+    if (this.role === 'osg-escort') return; // L7: formation march controlled externally
     return this.aiRandom(maze);
   }
 
@@ -2738,6 +3160,13 @@ function parseFixedMaze(layout, opts = {}) {
   // L6 Henneth Annûn — walkable forest bushes ('c') slow Frodo, block
   // arrows, and break Haradrim LOS. Ring pickup ('R') is just a marker tile.
   const forestBushTiles = new Set();
+  // L7 Osgiliath — shallow wade water ('w'): walkable, slows Frodo.
+  const wadeTiles = new Set();
+  // L7 — marble Gondor house walls ('M'): impassable, white-marble render
+  // with burnt streaks. Distinct from generic rubble '#'.
+  const marbleHouseTiles = new Set();
+  // L7 — torches ('t'): impassable, flame render on top.
+  const torchTiles = new Set();
   let forestRingTile = null;
   let frodoSpawn = null;
   let samSpawn = null;
@@ -2755,12 +3184,15 @@ function parseFixedMaze(layout, opts = {}) {
   // L6 forest walkable chars. 'c' = bush (walkable cover); 'R' = ring pickup.
   // ('O' tree stays a wall via the catch-all below.)
   const isForestWalkable = (c) => c === 'c' || c === 'R';
+  // L7 Osgiliath walkable. 'w' = shallow wade (walkable, slow).
+  const isOsgiliathWalkable = (c) => c === 'w';
   for (let y = 0; y < ROWS && y < layout.length; y++) {
     const row = layout[y];
     for (let x = 0; x < COLS && x < row.length; x++) {
       const c = row[x];
       if (c === '.' || c === '~' || c === 'B' || c === 'W' ||
-          isMarshWalkable(c) || isGateWalkable(c) || isForestWalkable(c)) {
+          isMarshWalkable(c) || isGateWalkable(c) || isForestWalkable(c) ||
+          isOsgiliathWalkable(c)) {
         m[y][x] = 0;
         if (c === '~') chasmTiles.add(`${x},${y}`);
         else if (c === 'B') bridgeTiles.add(`${x},${y}`);
@@ -2780,6 +3212,7 @@ function parseFixedMaze(layout, opts = {}) {
         else if (c === 'm') { smeagolSpawn = { x, y }; hillSpeed.set(`${x},${y}`, 0.5); }
         else if (c === 'c') forestBushTiles.add(`${x},${y}`);
         else if (c === 'R') forestRingTile = { x, y };
+        else if (c === 'w') wadeTiles.add(`${x},${y}`);
       } else {
         m[y][x] = 1;
         if (c === 'O') treeTiles.add(`${x},${y}`);
@@ -2788,6 +3221,8 @@ function parseFixedMaze(layout, opts = {}) {
         else if (c === 'G') gateIronTiles.add(`${x},${y}`);
         else if (c === 'o') openingTiles.add(`${x},${y}`);
         else if (c === 'X') impassableHillTiles.add(`${x},${y}`);
+        else if (c === 'M') marbleHouseTiles.add(`${x},${y}`);
+        else if (c === 't') torchTiles.add(`${x},${y}`);
       }
     }
   }
@@ -2838,6 +3273,7 @@ function parseFixedMaze(layout, opts = {}) {
         lookoutTiles.delete(k);
         openingTiles.delete(k);
         forestBushTiles.delete(k);
+        wadeTiles.delete(k);
       }
     }
   }
@@ -2849,6 +3285,7 @@ function parseFixedMaze(layout, opts = {}) {
     hideBushTiles,
     hillSpeed, impassableHillTiles, lookoutTiles, gateIronTiles, openingTiles,
     forestBushTiles, forestRingTile,
+    wadeTiles, marbleHouseTiles, torchTiles,
     frodoSpawn, samSpawn, smeagolSpawn,
   };
 }
@@ -2955,6 +3392,7 @@ function startLevel() {
   game.forestBushTiles = null;
   game.forestArrows = [];           // {x1,y1,x2,y2, telegraphUntil, hitAt, expiresAt}
   game.nextArrowAtMs = 0;
+  game.faramirCinematic = null;     // L6 ending cinematic state (or null)
   game.wildHaradrim = [];           // panicked Haradrim entities
   game.nextWildHaradrimSpawnMs = 0;
   game.oliphaunts = [];             // 3×3 trampling beasts
@@ -3010,6 +3448,22 @@ function startLevel() {
   game.finaleLightRadius = 0;
   game.finaleLightSpeed = 0;
   game.pendingGoblinSpawns = [];
+  // L7 Osgiliath — formation, Sméagol-tank, orc tide, gated sweeps, bridge
+  // collapse. All cleared so they don't leak into other levels.
+  game.osgFormation = null;
+  game.osgFormationPaused = false;
+  game.osgWaypointIdx = 0;
+  game.osgSweepsFired = 0;
+  game.osgNextOrcSpawnAt = 0;
+  game.osgWadeTiles = null;
+  game.osgMarbleTiles = null;
+  game.osgTorchTiles = null;
+  game.osgBridgeCollapseTile = null;
+  game.osgLevelStartMs = 0;
+  game.osgRubbleWarnings = [];
+  game.osgBuildingNextSpawnAt = 0;
+  game.osgBuildingAdjacentTiles = null;
+  game.osgNazgulSweepStartMs = 0;
 
   if (game.mode === 'survival') {
     startSurvivalLevel(level);
@@ -3023,6 +3477,8 @@ function startLevel() {
     startGateLevel(level);
   } else if (game.mode === 'forest') {
     startForestLevel(level);
+  } else if (game.mode === 'osgiliath') {
+    startOsgiliathLevel(level);
   } else {
     startClassicLevel(level);
   }
@@ -3297,6 +3753,9 @@ function startChaseLevel(level) {
   // Absolute timestamp — performance.now() drift would make a bare interval
   // value (~10000ms) trigger immediately at level start since now >> 10000.
   game.boromirNextSprintAtMs = performance.now() + (level.boromirSprintIntervalMs || 0);
+  // Continuous taunts: alternate between two lines while the chase is on.
+  game.boromirLineIdx = 0;
+  game.boromirNextLineAtMs = performance.now() + 1500;
   game.frodoLastStationary = { x: level.spawnTile.x, y: level.spawnTile.y };
 }
 
@@ -3843,6 +4302,116 @@ function spawnHaradrimBurst(level, tx, ty, count) {
   }
 }
 
+// L7 Osgiliath — escort/stealth level. v0 wiring: load the L-shape map, place
+// Frodo + Sam (shared tile, layered render), Sméagol (tethered to Faramir),
+// and the 5-unit formation. Walk-around mode for now — orc tide and Nazgûl
+// sweeps land in a follow-up pass. Lose conditions: stepping into deep river
+// (chasm semantics, already wired); reaching the sewer with Faramir alive
+// completes the level.
+function startOsgiliathLevel(level) {
+  const gen = parseFixedMaze(level.maze, {
+    carveSpawnRoom: false,
+    connectFrom: level.spawnTile,
+  });
+  game.maze = gen.maze;
+  game.chasmTiles = gen.chasmTiles;       // deep river — east edge
+  game.bridgeTiles = gen.bridgeTiles;     // stone planks across the chasm band
+  game.hideBushTiles = gen.hideBushTiles; // rubble cover (sweep-hide)
+  game.osgWadeTiles = gen.wadeTiles;      // shallow wade (slow walking)
+  game.osgMarbleTiles = gen.marbleHouseTiles; // white-marble Gondor houses
+  game.osgTorchTiles = gen.torchTiles;        // flickering torches
+  game.goalTiles = gen.goalTiles;         // sewer entrance
+  game.roomCenter = null;
+  game.doorTile = null;
+  game.orcs = [];
+  game.gollum = null;
+  game.haradrim = [];
+  game.pellets = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+  game.pelletsRemaining = 0;
+
+  // Frodo (Sam is layered on top — drawn in render, no separate entity yet).
+  const sp = gen.frodoSpawn || level.spawnTile;
+  game.player = new Entity(sp.x, sp.y, SPEED_FRODO, SPRITES.frodo);
+  // Sam render-layer companion. Stored as a Sam entity for sprite reuse but
+  // its (x,y) is slaved to Frodo's tile every tick — no independent movement.
+  game.sam = new Sam(sp.x, sp.y, SPEED_FRODO);
+  game.sam.layered = true;
+  game.frodoTrail = [{ x: sp.x, y: sp.y }];
+  game.samTrailIdx = 0;
+
+  // Sméagol — tied to Faramir, immune tank, looser tether.
+  const ms = gen.smeagolSpawn || level.smeagolSpawnTile;
+  if (ms) {
+    game.smeagol = new Smeagol(ms.x, ms.y, level.smeagolSpeed || SPEED_FRODO * 0.55);
+    game.smeagol.immune = true;          // L7-specific: no damage of any kind
+    game.smeagol.tetheredTo = 'faramir'; // resolved at update time
+  }
+
+  // Faramir's guard — placed via the standard fellow helper, then captured
+  // into game.osgFormation for the per-tick formation walker (next pass).
+  placeFellowship({
+    fellowshipSpawns: level.formationSpawns,
+    fellowshipSpeed: level.formationSpeed,
+  });
+  game.osgFormation = {
+    units: game.fellowship.slice(),
+    waypoints: level.formationWaypoints || [],
+    waypointIdx: 0,
+    paused: false,
+    aliveCount: game.fellowship.length,
+  };
+  // Tag which rangers keep ahead of Faramir vs. trailing behind.
+  // Odd-indexed rangers (1,3,5) roam forward; even-indexed (2,4,6) trail.
+  for (let i = 1; i < game.osgFormation.units.length; i++) {
+    game.osgFormation.units[i].wanderFront = (i % 2 === 1);
+  }
+
+  // Orc tide + sweep state.
+  game.osgSweepsFired = 0;
+  game.osgNextOrcSpawnAt = performance.now() + (level.orcSpawnIntervalMs || 2800);
+  game.osgLevelStartMs = performance.now();
+  game.nazgulPhase = null;
+  game.nazgulPhaseStartMs = 0;
+  game.osgNazgulSweepStartMs = 0;
+  game.osgRubbleWarnings = [];
+  game.osgNazgulDiveTargetTile = null;
+  game.osgNazgulSoldierTarget = null;
+  game.osgCrumblingBuildingTiles = [];
+  game.osgBuildingNextSpawnAt = performance.now() + 6000;
+
+  // Precompute alley tiles adjacent to marble buildings for burst spawning.
+  game.osgBuildingAdjacentTiles = [];
+  if (gen.marbleHouseTiles) {
+    const seen = new Set();
+    for (const key of gen.marbleHouseTiles) {
+      const [bx, by] = key.split(',').map(Number);
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        const nx = bx + dx, ny = by + dy;
+        const nk = `${nx},${ny}`;
+        if (seen.has(nk)) continue;
+        if (nx < 1 || ny < 1 || nx >= COLS - 1 || ny >= ROWS - 1) continue;
+        if (game.maze[ny][nx] === 0) { seen.add(nk); game.osgBuildingAdjacentTiles.push({ x: nx, y: ny }); }
+      }
+    }
+  }
+
+  // Seed orcs in north/south lanes on both banks — they immediately BFS
+  // toward the nearest target once the formation is in range.
+  const orcSpeed  = level.orcSpeed || SPEED_FRODO * 0.85;
+  for (const [ox, oy] of [
+    [10, 4], [10, 15], [12, 10],  // W1
+    [20, 4], [20, 15],            // W2 center zone
+    [30, 4], [30, 15], [28, 10],  // W3
+    [45, 9], [47, 11],            // bridge
+    [62, 4], [62, 15], [60, 10],  // E1
+    [70, 4], [70, 15],            // E2
+    [80, 4], [80, 15], [78, 10],  // E3
+  ]) {
+    const t = nearestOpenTile(game.maze, ox, oy);
+    game.orcs.push(new Orc(t.x, t.y, orcSpeed, (() => { const r = Math.random(); return r < 0.35 ? SPRITES.orc : r < 0.65 ? SPRITES.orcLight : SPRITES.orcDark; })()));
+  }
+}
+
 function startClassicLevel(level) {
   const gen = level.maze ? parseFixedMaze(level.maze) : generateMaze(COLS, ROWS);
   game.maze = gen.maze;
@@ -3930,7 +4499,7 @@ function resetPositions() {
   // Frodo: back to his level-specific spawn (room centre, or explicit tile).
   const sp = (game.mode === 'survival' || game.mode === 'race' ||
               game.mode === 'chase' || game.mode === 'marsh' ||
-              game.mode === 'gate' || game.mode === 'forest')
+              game.mode === 'gate' || game.mode === 'forest' || game.mode === 'osgiliath')
     ? level.spawnTile
     : game.roomCenter;
   game.player.x = sp.x * TILE + TILE / 2;
@@ -4131,6 +4700,7 @@ function resetPositions() {
     game.wildHaradrim = [];
     game.oliphaunts = [];
     game.oliphauntCorpses = [];
+    game.faramirCinematic = null;
     game.ringActiveUntil = 0;
     game.ringTile = level.ringTile ? { x: level.ringTile.x, y: level.ringTile.y } : null;
     game.chargeOliphauntFired = false;
@@ -4322,6 +4892,19 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     return;
   }
+  // DEBUG: x = toggle invincibility. Lets the tester walk through any threat
+  // without resetting the attempt. Survival mode keeps the clock-skip binding
+  // above; everywhere else 'x' flips the invuln flag.
+  if ((e.key === 'x' || e.key === 'X') && game.state === 'playing') {
+    game.debugInvincible = !game.debugInvincible;
+    game.bubble = {
+      text: game.debugInvincible ? 'INVINCIBLE' : 'mortal again',
+      source: game.player,
+      untilMs: performance.now() + 1500,
+    };
+    e.preventDefault();
+    return;
+  }
   const dir = KEY_TO_DIR[e.key];
   if (dir && game.player && game.state === 'playing') {
     if (!heldDirKeys.includes(e.key)) heldDirKeys.push(e.key);
@@ -4377,6 +4960,13 @@ function tickOnce() {
     const lvl = LEVELS[game.level - 1];
     _origPlayerSpeed = game.player.speed;
     game.player.speed = _origPlayerSpeed * (lvl.bushSpeedMul || 0.7);
+  }
+  // L7 Osgiliath — shallow wade water slows Frodo to wadeSpeedMul.
+  if (game.mode === 'osgiliath' && game.osgWadeTiles &&
+      game.osgWadeTiles.has(`${game.player.tx},${game.player.ty}`)) {
+    const lvl = LEVELS[game.level - 1];
+    _origPlayerSpeed = game.player.speed;
+    game.player.speed = _origPlayerSpeed * (lvl.wadeSpeedMul || 0.7);
   }
   game.player.step(game.maze);
   if (_origPlayerSpeed !== null) game.player.speed = _origPlayerSpeed;
@@ -4650,7 +5240,25 @@ function tickOnce() {
     }
   }
   if (game.smeagol) {
-    if (game.mode === 'gate') {
+    if (game.mode === 'osgiliath' && game.nazgulPhase === 'warning') {
+      // Sméagol seeks nearest bush tile, same as the rangers.
+      if (game.smeagol.atCenter()) {
+        let bestBush = null, bestDist = Infinity;
+        if (game.hideBushTiles) {
+          for (const bk of game.hideBushTiles) {
+            const [bx, by] = bk.split(',').map(Number);
+            const d = Math.abs(game.smeagol.tx - bx) + Math.abs(game.smeagol.ty - by);
+            if (d < bestDist) { bestDist = d; bestBush = { x: bx, y: by }; }
+          }
+        }
+        if (bestBush && (game.smeagol.tx !== bestBush.x || game.smeagol.ty !== bestBush.y)) {
+          const nxt = bfsNextStep(game.maze, game.smeagol.tx, game.smeagol.ty, bestBush.x, bestBush.y, tileBlockedForEnemy);
+          game.smeagol.nextDir = nxt ? { x: nxt.x - game.smeagol.tx, y: nxt.y - game.smeagol.ty } : { x: 0, y: 0 };
+        } else {
+          game.smeagol.nextDir = { x: 0, y: 0 };
+        }
+      }
+    } else if (game.mode === 'gate') {
       const lvl = LEVELS[game.level - 1];
       if (game.gatePhase === 'outbound') {
         // BFS toward the lookout, but route around the marching column —
@@ -4723,6 +5331,15 @@ function tickOnce() {
       game.smeagol.ai(game.maze);
     }
     game.smeagol.step(game.maze);
+    // L7 — Sméagol tanks orcs: any orc touching her tile dies.
+    if (game.mode === 'osgiliath' && game.smeagol.immune) {
+      for (let i = game.orcs.length - 1; i >= 0; i--) {
+        if (collide(game.smeagol, game.orcs[i])) {
+          game.orcs.splice(i, 1);
+          game.score += 3;
+        }
+      }
+    }
   }
   if (game.sam) {
     const prevSamTx = game.sam.tx, prevSamTy = game.sam.ty;
@@ -4736,6 +5353,136 @@ function tickOnce() {
     ghost.ai(game.maze);
     ghost.step(game.maze);
   }
+  // L7 Osgiliath — formation march. Set nextDir on each unit so step() uses it
+  // this frame. Must run before the fellowship loop.
+  if (game.mode === 'osgiliath' && game.osgFormation) {
+    const lvl7 = LEVELS[game.level - 1];
+    const fmn = game.osgFormation;
+    // Diamond offsets from formation leader (Faramir).
+    const OSG_OFFSETS = [{ dx: -1, dy: -1 }, { dx: -1, dy: 1 }, { dx: 1, dy: -1 }, { dx: 1, dy: 1 }];
+
+    // --- Waypoint advance ---
+    const wps = fmn.waypoints;
+    const leader = fmn.units[0];
+    if (leader && fmn.waypointIdx < wps.length) {
+      if (leader.tx === wps[fmn.waypointIdx].x && leader.ty === wps[fmn.waypointIdx].y) fmn.waypointIdx++;
+    }
+
+    // --- nextDir for each unit ---
+    if (game.nazgulPhase === 'warning') {
+      // Formation seeks nearest bush tile to hide during the warning window.
+      // On soldier-kill passes (even sweepIdx) the last ranger is deliberately
+      // left exposed — the Nazgûl will take him specifically.
+      const isRangerKillSweep = game.osgSweepsFired % 2 === 0;
+      const sacrificedUnit = (isRangerKillSweep && fmn.units.length > 1)
+        ? fmn.units[fmn.units.length - 1]
+        : null;
+      for (const u of fmn.units) {
+        if (u === sacrificedUnit) {
+          // Panics — wanders randomly rather than hiding, sealed by fate.
+          if (u.atCenter()) {
+            const openDirs = DIR_LIST.filter(d => {
+              const nx = u.tx + d.x, ny = u.ty + d.y;
+              return nx >= 0 && ny >= 0 && nx < COLS && ny < ROWS && game.maze[ny][nx] === 0;
+            });
+            u.nextDir = openDirs.length > 0
+              ? openDirs[Math.floor(Math.random() * openDirs.length)]
+              : { x: 0, y: 0 };
+          }
+          continue;
+        }
+        let bestBush = null, bestDist = Infinity;
+        if (game.hideBushTiles) {
+          for (const bk of game.hideBushTiles) {
+            const [bx, by] = bk.split(',').map(Number);
+            const d = Math.abs(u.tx - bx) + Math.abs(u.ty - by);
+            if (d < bestDist) { bestDist = d; bestBush = { x: bx, y: by }; }
+          }
+        }
+        if (bestBush && (u.tx !== bestBush.x || u.ty !== bestBush.y)) {
+          const nxt = bfsNextStep(game.maze, u.tx, u.ty, bestBush.x, bestBush.y, tileBlockedForEnemy);
+          u.nextDir = nxt ? { x: nxt.x - u.tx, y: nxt.y - u.ty } : { x: 0, y: 0 };
+        } else {
+          u.nextDir = { x: 0, y: 0 }; // already in bush or no bush found
+        }
+      }
+    } else if (game.nazgulPhase === 'sweep') {
+      for (const u of fmn.units) u.nextDir = { x: 0, y: 0 };
+    } else if (leader && wps.length > 0) {
+      const wpIdx = Math.min(fmn.waypointIdx, wps.length - 1);
+      const wp = wps[wpIdx];
+      // Leader BFS toward waypoint. When rubble blocks a waypoint, scan forward
+      // for the next reachable one; if all forward waypoints are cut off,
+      // backtrack to the most recently reachable one instead.
+      if (leader.tx !== wp.x || leader.ty !== wp.y) {
+        let nxt = bfsNextStep(game.maze, leader.tx, leader.ty, wp.x, wp.y, tileBlockedForEnemy);
+        if (!nxt) {
+          // Current waypoint unreachable — search forward then backward.
+          let found = false;
+          for (let scan = fmn.waypointIdx + 1; scan < wps.length && !found; scan++) {
+            nxt = bfsNextStep(game.maze, leader.tx, leader.ty, wps[scan].x, wps[scan].y, tileBlockedForEnemy);
+            if (nxt) { fmn.waypointIdx = scan; found = true; }
+          }
+          if (!found) {
+            for (let scan = fmn.waypointIdx - 1; scan >= 0 && !found; scan--) {
+              nxt = bfsNextStep(game.maze, leader.tx, leader.ty, wps[scan].x, wps[scan].y, tileBlockedForEnemy);
+              if (nxt) { fmn.waypointIdx = scan; found = true; }
+            }
+          }
+        }
+        leader.nextDir = nxt ? { x: nxt.x - leader.tx, y: nxt.y - leader.ty } : { x: 0, y: 0 };
+      } else {
+        leader.nextDir = { x: 0, y: 0 };
+      }
+      // Rangers wander around leader. Front-tagged rangers roam ahead of leader;
+      // others cluster at or slightly behind. All stay within ~3 tiles of leader.
+      const wanderR = 3;
+      for (let i = 1; i < fmn.units.length; i++) {
+        const u = fmn.units[i];
+        const distToLeader = Math.abs(u.tx - leader.tx) + Math.abs(u.ty - leader.ty);
+        if (!u.wanderTarget || (u.tx === u.wanderTarget.x && u.ty === u.wanderTarget.y) || distToLeader > wanderR * 2) {
+          const candidates = [];
+          for (let dy = -wanderR; dy <= wanderR; dy++) {
+            for (let dx = -wanderR; dx <= wanderR; dx++) {
+              // Front rangers: only tiles strictly ahead of leader (dx >= 1).
+              // Rear rangers: behind or beside leader (dx <= 0).
+              if (u.wanderFront && dx < 1) continue;
+              if (!u.wanderFront && dx > 0) continue;
+              const nx = leader.tx + dx, ny = leader.ty + dy;
+              if (nx >= 0 && ny >= 0 && nx < COLS && ny < ROWS && game.maze[ny][nx] === 0) {
+                candidates.push({ x: nx, y: ny });
+              }
+            }
+          }
+          u.wanderTarget = candidates.length > 0
+            ? candidates[Math.floor(Math.random() * candidates.length)]
+            : { x: leader.tx, y: leader.ty };
+        }
+        if (u.tx !== u.wanderTarget.x || u.ty !== u.wanderTarget.y) {
+          const nxt = bfsNextStep(game.maze, u.tx, u.ty, u.wanderTarget.x, u.wanderTarget.y, tileBlockedForEnemy);
+          u.nextDir = nxt ? { x: nxt.x - u.tx, y: nxt.y - u.ty } : { x: 0, y: 0 };
+        } else {
+          u.nextDir = { x: 0, y: 0 };
+        }
+      }
+    }
+
+    // --- Orc target assignment (Manhattan nearest, within 20 tiles) ---
+    // Newly spawned orcs random-walk for 3 s before locking on.
+    const osgTargets = [...fmn.units, ...(game.smeagol ? [game.smeagol] : []), game.player].filter(Boolean);
+    const now2 = performance.now();
+    for (const orc of game.orcs) {
+      if (!orc.spawnMs) orc.spawnMs = now2;
+      if (now2 - orc.spawnMs < 3000) { orc.osgTarget = null; continue; }
+      let best = null, bestD = Infinity;
+      for (const t of osgTargets) {
+        const d = Math.abs(orc.tx - t.tx) + Math.abs(orc.ty - t.ty);
+        if (d < bestD) { bestD = d; best = t; }
+      }
+      orc.osgTarget = bestD <= 20 ? best : null;
+    }
+  }
+
   // Fellowship — chaos-spike allies. Per-role AI ticks below; abilities
   // (Gandalf aura, Boromir cone, direct contact) resolve after movement.
   for (const f of game.fellowship) {
@@ -4914,6 +5661,10 @@ function tickOnce() {
           // Lost the trail — give up wherever he is, then start walking back.
           inv.state = 'returning';
           inv.nextDir = { x: 0, y: 0 };
+          // BFS decision cache is keyed on (tile, target); clear it so the
+          // next ai() tick actually re-plans toward the path instead of
+          // skipping due to "same tile as last decision."
+          inv.lastDecisionTile = { x: -1, y: -1 };
           game.bubble = {
             text: 'Ah, nothing.',
             source: inv,
@@ -4921,10 +5672,21 @@ function tickOnce() {
           };
         }
       } else if (inv.state === 'searching') {
-        // Stand still. Step still runs (no-op since dir = 0,0) so atCenter
-        // bookkeeping stays correct.
+        // Stand still while looking around — sight check below handles spotting.
+        // When the search timer expires, give up out loud and walk back to the
+        // path. Without this, an investigator that closed to contact range
+        // would freeze in the hills forever.
         inv.nextDir = { x: 0, y: 0 };
         inv.step(game.maze);
+        if (performance.now() >= inv.searchUntil) {
+          inv.state = 'returning';
+          inv.lastDecisionTile = { x: -1, y: -1 };
+          game.bubble = {
+            text: 'Ah, nothing.',
+            source: inv,
+            untilMs: performance.now() + 2200,
+          };
+        }
       } else if (inv.state === 'returning') {
         // Already standing on the path? Switch straight to marching.
         if (BLACK_GATE_NEXT_ON_PATH.has(`${inv.tx},${inv.ty}`)) {
@@ -5162,11 +5924,279 @@ function tickOnce() {
       if (game.sam && collide(game.sam, wh)) return loseLife();
     }
 
-    // Win — Frodo on the goal tile. Sam must be alive (which he is, since
-    // his death routes through loseLife above).
-    if (game.goalTiles && game.goalTiles.has(frodoTile)) {
-      triggerForestWinBubble();
-      return onLevelCleared();
+    // Win — Frodo reaches Faramir's marker at the top of the ridge. The
+    // marker tile triggers the cinematic: kill any Haradrim caught above
+    // the V, freeze gameplay, walk Faramir down from the top, deliver his
+    // line, and finish the level. The cinematic itself calls onLevelCleared
+    // once Faramir's done speaking, so we don't fall through here.
+    if (!game.faramirCinematic && game.goalTiles && game.goalTiles.has(frodoTile)) {
+      startFaramirCinematic();
+    }
+  }
+
+  // L7 Osgiliath — full mechanics: formation escort, orc tide, Nazgûl sweeps,
+  // rubble collapses, sewer goal.
+  if (game.mode === 'osgiliath') {
+    const lvl = LEVELS[game.level - 1];
+    const now = performance.now();
+
+    // Sam layered on Frodo (same tile, same pixel).
+    if (game.sam && game.sam.layered) {
+      game.sam.tx = game.player.tx; game.sam.ty = game.player.ty;
+      game.sam.x  = game.player.x;  game.sam.y  = game.player.y;
+    }
+
+    // Chasm = deep river = death.
+    if (game.chasmTiles && game.chasmTiles.has(`${px},${py}`)) return loseLife();
+
+    // Sewer gate = win.
+    if (game.goalTiles && game.goalTiles.has(`${px},${py}`)) return onLevelCleared();
+
+    // --- Orc edge spawning ---
+    if (now >= game.osgNextOrcSpawnAt && game.orcs.length < (lvl.orcMaxOnMap || 14)) {
+      const interval = lvl.orcSpawnIntervalMs || 2800;
+      const minMs    = lvl.orcSpawnIntervalMinMs || 1300;
+      const accelMs  = lvl.orcSpawnAccelMs || 60000;
+      const elapsed  = now - game.osgLevelStartMs;
+      const t        = Math.min(1, elapsed / accelMs);
+      const nextInt  = interval - (interval - minMs) * t;
+      game.osgNextOrcSpawnAt = now + nextInt;
+
+      const fronts = lvl.orcFronts || [];
+      if (fronts.length > 0) {
+        const totalWeight = fronts.reduce((s, f) => s + (f.weight || 1), 0);
+        let r = Math.random() * totalWeight;
+        let chosen = fronts[0];
+        for (const f of fronts) { r -= (f.weight || 1); if (r <= 0) { chosen = f; break; } }
+        const yMin = chosen.yMin ?? 1, yMax = chosen.yMax ?? (ROWS - 2);
+        const spawnY = Math.floor(Math.random() * (yMax - yMin + 1)) + yMin;
+        const spawnX = chosen.edge === 'west' ? 1 : COLS - 2;
+        const t2 = nearestOpenTile(game.maze, spawnX, spawnY);
+        game.orcs.push(new Orc(t2.x, t2.y, lvl.orcSpeed || SPEED_FRODO * 0.85, (() => { const r = Math.random(); return r < 0.35 ? SPRITES.orc : r < 0.65 ? SPRITES.orcLight : SPRITES.orcDark; })()));
+      }
+    }
+
+    // --- Building burst spawn ---
+    // When the formation is within 4 tiles of a building alley tile, burst an orc
+    // from there on a cooldown.
+    if (now >= game.osgBuildingNextSpawnAt &&
+        game.osgBuildingAdjacentTiles && game.osgBuildingAdjacentTiles.length > 0 &&
+        game.osgFormation && game.orcs.length < (lvl.orcMaxOnMap || 14)) {
+      const fmn = game.osgFormation;
+      const near = game.osgBuildingAdjacentTiles.filter(bt =>
+        fmn.units.some(u => Math.abs(bt.x - u.tx) + Math.abs(bt.y - u.ty) <= 6));
+      if (near.length > 0) {
+        const st = near[Math.floor(Math.random() * near.length)];
+        game.orcs.push(new Orc(st.x, st.y, lvl.orcSpeed || SPEED_FRODO * 0.85, (() => { const r = Math.random(); return r < 0.35 ? SPRITES.orc : r < 0.65 ? SPRITES.orcLight : SPRITES.orcDark; })()));
+        game.osgBuildingNextSpawnAt = now + 3500;
+      } else {
+        game.osgBuildingNextSpawnAt = now + 1500;
+      }
+    }
+
+    // --- Ranger arrow fire (Legolas-style, one per unit on a per-unit timer) ---
+    if (game.nazgulPhase === null && game.osgFormation) {
+      const rangerFireMs = 2400;
+      const rangerArrowRange = 10; // tiles
+      for (let i = 1; i < game.osgFormation.units.length; i++) {
+        const u = game.osgFormation.units[i];
+        if (!u.lastArrowFiredAt) u.lastArrowFiredAt = now - Math.random() * rangerFireMs;
+        if (now - u.lastArrowFiredAt < rangerFireMs) continue;
+        // Find nearest orc within range.
+        let bestOrc = null, bestDist = Infinity;
+        for (const orc of game.orcs) {
+          const d = Math.abs(orc.tx - u.tx) + Math.abs(orc.ty - u.ty);
+          if (d < rangerArrowRange && d < bestDist) { bestDist = d; bestOrc = orc; }
+        }
+        if (bestOrc) {
+          const dx = bestOrc.x - u.x, dy = bestOrc.y - u.y;
+          const len = Math.hypot(dx, dy) || 1;
+          game.arrows.push(new Arrow(u.x, u.y, { x: dx / len, y: dy / len }, 4));
+          u.lastArrowFiredAt = now;
+        }
+      }
+    }
+
+    // --- Position-gated Nazgûl sweeps ---
+    if (game.nazgulPhase === null && game.osgFormation) {
+      const sweeps = lvl.nazgulSweeps || [];
+      if (game.osgSweepsFired < sweeps.length) {
+        const next = sweeps[game.osgSweepsFired];
+        if (next.trigger === 'frodoX>=' && game.player.tx >= next.value) {
+          game.nazgulPhase = 'warning';
+          game.osgNazgulSweepStartMs = now;
+          // formation halts and seeks bushes (handled in march block via nazgulPhase)
+          if (game.osgFormation.units.length > 0) {
+            game.bubble = {
+              text: 'Down! Down, you fools!',
+              source: game.osgFormation.units[0],
+              untilMs: now + (lvl.nazgulWarningMs || 2000),
+            };
+          }
+        }
+      }
+    }
+
+    // Warning → sweep transition.
+    if (game.nazgulPhase === 'warning') {
+      const elapsed = now - game.osgNazgulSweepStartMs;
+      if (elapsed >= (lvl.nazgulWarningMs || 2000)) {
+        game.nazgulPhase = 'sweep';
+        game.osgNazgulSweepStartMs = now;
+        game.shake = 20;
+
+        // EVEN sweep: lock in the sacrificed soldier's pixel position so the
+        // dive animation knows exactly where to aim.
+        game.osgNazgulSoldierTarget = null;
+        if (game.osgSweepsFired % 2 === 0 && game.osgFormation && game.osgFormation.units.length > 1) {
+          const sacrificed = game.osgFormation.units[game.osgFormation.units.length - 1];
+          game.osgNazgulSoldierTarget = { px: sacrificed.x, py: sacrificed.y };
+        }
+
+        // Orc surge — every Nazgûl pass spawns extra orcs from both edges.
+        const surgeCount = 6;
+        for (let s = 0; s < surgeCount && game.orcs.length < (lvl.orcMaxOnMap || 30) + surgeCount; s++) {
+          const edge = s % 2 === 0 ? 'east' : 'west';
+          const spawnX = edge === 'west' ? 1 : COLS - 2;
+          const spawnY = Math.floor(Math.random() * 14) + 4;
+          const t2 = nearestOpenTile(game.maze, spawnX, spawnY);
+          game.orcs.push(new Orc(t2.x, t2.y, lvl.orcSpeed || SPEED_FRODO * 0.85, (() => { const r = Math.random(); return r < 0.35 ? SPRITES.orc : r < 0.65 ? SPRITES.orcLight : SPRITES.orcDark; })()));
+        }
+
+        // ODD sweeps (1,3): building collapse — scattered rubble pattern,
+        // spread far across a corridor to create lasting maze changes.
+        if (game.osgSweepsFired % 2 === 1 && game.osgMarbleTiles && game.osgMarbleTiles.size > 0) {
+          const marbleArr = Array.from(game.osgMarbleTiles);
+          // Pick the marble building tile nearest to Frodo as the collapse epicentre.
+          let pick = null, bestPickDist = Infinity;
+          for (const k of marbleArr) {
+            const [mx, my] = k.split(',').map(Number);
+            const d = Math.abs(mx - game.player.tx) + Math.abs(my - game.player.ty);
+            if (d < bestPickDist) { bestPickDist = d; pick = k; }
+          }
+          if (!pick) pick = marbleArr[Math.floor(Math.random() * marbleArr.length)];
+          const [bx, by] = pick.split(',').map(Number);
+          // Scatter ~10 open-floor tiles within radius 5 of the epicentre.
+          const warnTiles = [];
+          const seen = new Set();
+          let attempts = 0;
+          while (warnTiles.length < 10 && attempts < 60) {
+            attempts++;
+            const dx = Math.floor(Math.random() * 11) - 5;
+            const dy = Math.floor(Math.random() * 9) - 4;
+            const nx = bx + dx, ny = by + dy;
+            const nk = `${nx},${ny}`;
+            if (seen.has(nk)) continue;
+            seen.add(nk);
+            if (nx < 1 || ny < 1 || nx >= COLS - 1 || ny >= ROWS - 1) continue;
+            if (game.maze[ny][nx] !== 0) continue; // only walkable tiles
+            warnTiles.push({ x: nx, y: ny });
+          }
+          if (warnTiles.length > 0) {
+            game.osgRubbleWarnings.push({
+              tiles: warnTiles,
+              // Falls after the sweep ends + brief extra warning
+              dueMs: now + (lvl.nazgulSweepMs || 700) + (lvl.nazgulRubbleWarningMs || 700),
+            });
+          }
+          // Store the epicentre so the dive animation knows where to aim.
+          game.osgNazgulDiveTargetTile = { x: bx, y: by };
+          // Mark the N nearest marble building tiles as visually crumbling —
+          // same count as rubble pieces so the building "sheds" what falls.
+          const sortedByDist = Array.from(game.osgMarbleTiles)
+            .map(k => { const [mx, my] = k.split(',').map(Number); return { x: mx, y: my, d: Math.abs(mx - bx) + Math.abs(my - by) }; })
+            .sort((a, b) => a.d - b.d);
+          game.osgCrumblingBuildingTiles = sortedByDist.slice(0, warnTiles.length).map(m => ({ x: m.x, y: m.y }));
+        }
+      }
+    }
+
+    // Sweep phase — Frodo must be in a bush or he dies. No other cover counts.
+    if (game.nazgulPhase === 'sweep') {
+      const tx = game.player.tx, ty = game.player.ty;
+      const inBush = game.hideBushTiles && game.hideBushTiles.has(`${tx},${ty}`);
+      if (!inBush) {
+        loseLife();
+        return;
+      }
+      const sweepElapsed = now - game.osgNazgulSweepStartMs;
+      if (sweepElapsed >= (lvl.nazgulSweepMs || 700)) {
+        game.nazgulPhase = null;
+        game.shake = 0;
+        const sweepIdx = game.osgSweepsFired;
+        game.osgSweepsFired++;
+        // EVEN sweeps (0,2,4): kill the outermost ranger.
+        if (sweepIdx % 2 === 0 && game.osgFormation && game.osgFormation.units.length > 1) {
+          const fallen = game.osgFormation.units[game.osgFormation.units.length - 1];
+          const src = { x: fallen.x, y: fallen.y };
+          game.osgFormation.units.pop();
+          // Remove from the render list so the sprite disappears from the map.
+          game.fellowship = game.fellowship.filter(f => f !== fallen);
+          game.bubble = {
+            text: RANGER_LAST_WORDS[Math.floor(sweepIdx / 2) % RANGER_LAST_WORDS.length],
+            source: src,
+            untilMs: now + 2800,
+          };
+        }
+      }
+    }
+
+    // --- Rubble warning resolution ---
+    for (let i = game.osgRubbleWarnings.length - 1; i >= 0; i--) {
+      const w = game.osgRubbleWarnings[i];
+      if (now < w.dueMs) continue;
+
+      // Flood-fill connectivity helper — can Frodo still reach the goal?
+      const goalArr = game.goalTiles ? Array.from(game.goalTiles) : [];
+      const [gxGoal, gyGoal] = goalArr.length > 0
+        ? goalArr[0].split(',').map(Number)
+        : [86, 10];
+      const canReachGoal = () => {
+        const sx = game.player.tx, sy = game.player.ty;
+        if (sx === gxGoal && sy === gyGoal) return true;
+        const visited = new Set([`${sx},${sy}`]);
+        const queue = [{ x: sx, y: sy }];
+        while (queue.length > 0) {
+          const { x, y } = queue.shift();
+          for (const [ddx, ddy] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+            const nx = x + ddx, ny = y + ddy;
+            if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) continue;
+            if (game.maze[ny][nx] !== 0) continue;
+            const k = `${nx},${ny}`;
+            if (!visited.has(k)) {
+              visited.add(k);
+              if (nx === gxGoal && ny === gyGoal) return true;
+              queue.push({ x: nx, y: ny });
+            }
+          }
+        }
+        return false;
+      };
+
+      // Convert walkable tiles in zone to impassable rubble, one at a time,
+      // skipping any tile whose collapse would trap Frodo.
+      for (const t of w.tiles) {
+        if (t.x < 0 || t.y < 0 || t.x >= COLS || t.y >= ROWS) continue;
+        if (game.maze[t.y][t.x] !== 0) continue; // already wall
+        // Kill Frodo if he's standing there (collapses on top of him).
+        if (game.player.tx === t.x && game.player.ty === t.y) { loseLife(); return; }
+        // Tentatively collapse; check connectivity; revert if it traps Frodo.
+        game.maze[t.y][t.x] = 1;
+        if (!canReachGoal()) {
+          game.maze[t.y][t.x] = 0; // revert — would trap Frodo
+          continue;
+        }
+        // Safe — finalize collapse.
+        if (game.osgFormation) {
+          game.osgFormation.units = game.osgFormation.units.filter(u => !(u.tx === t.x && u.ty === t.y));
+        }
+        game.orcs = game.orcs.filter(o => !(o.tx === t.x && o.ty === t.y));
+        if (game.osgMarbleTiles) game.osgMarbleTiles.add(`${t.x},${t.y}`);
+        if (game.hideBushTiles)  game.hideBushTiles.delete(`${t.x},${t.y}`);
+      }
+      game.osgRubbleWarnings.splice(i, 1);
+      // Rubble has hit the ground — clear the crumble overlay.
+      game.osgCrumblingBuildingTiles = [];
     }
   }
 
@@ -5655,9 +6685,105 @@ function onLevelCleared() {
   showReplayControls();
 }
 
+// L6 Faramir cinematic — armed when Frodo crosses above the V. Freezes
+// normal gameplay, kills any Haradrim still loitering above the ridge,
+// then walks Faramir down from the top of the map toward Frodo. Once he
+// arrives the bubble fires; a couple of seconds later the level finishes.
+function startFaramirCinematic() {
+  // Snapshot every Haradrim tile on the map. Each marked tile gets a
+  // blinking red arrow during the cinematic's "walking" phase — the
+  // ambush-reveal moment before Faramir delivers the line.
+  const targets = [];
+  if (game.wildHaradrim) {
+    for (const wh of game.wildHaradrim) targets.push({ tx: wh.tx, ty: wh.ty });
+  }
+  if (game.haradrim) {
+    for (const h of game.haradrim) targets.push({ tx: h.tx, ty: h.ty });
+  }
+  game.faramirCinematic = {
+    phase: 'walking',
+    startMs: performance.now(),
+    tx: 12, ty: 0,
+    targetTx: game.player.tx,
+    targetTy: Math.max(1, game.player.ty - 1),
+    speakStartMs: 0,
+    haradrimTargets: targets,
+    rangers: [],  // populated each tick during walking; reseated on arrival
+  };
+  // Clear in-flight Gondorian arrows — the rangers are re-aiming.
+  if (game.forestArrows) game.forestArrows.length = 0;
+}
+
+// Ranger flank offsets *during the descent* — two on each side of Faramir,
+// sharing his row, so the line marches in formation behind/beside him.
+const FARAMIR_WALK_FLANK_DX = [-3, -2, 2, 3];
+
+// Semi-circle offsets *around Frodo* once Faramir arrives. Five-point
+// arc opening south, so the rangers ring Frodo from the north and sides.
+const FARAMIR_RING_OFFSETS = [
+  { dx: -2, dy:  0 },
+  { dx: -1, dy: -1 },
+  { dx:  0, dy: -2 },
+  { dx:  1, dy: -1 },
+  { dx:  2, dy:  0 },
+];
+
+function updateFaramirCinematic(dt) {
+  const c = game.faramirCinematic;
+  if (!c) return;
+  if (c.phase === 'walking') {
+    // Tile-space descent at ~4 tiles/sec, plus a lateral drift toward
+    // Frodo's column so Faramir ends up directly north of him.
+    c.ty += dt * 4;
+    const dx = c.targetTx - c.tx;
+    const step = dt * 4;
+    c.tx += Math.sign(dx) * Math.min(Math.abs(dx), step);
+    // Rangers follow in Faramir's row, two per side.
+    c.rangers = FARAMIR_WALK_FLANK_DX.map(off => ({ tx: c.tx + off, ty: c.ty }));
+    if (c.ty >= c.targetTy) {
+      c.ty = c.targetTy;
+      c.tx = c.targetTx;
+      c.phase = 'speaking';
+      c.speakStartMs = performance.now();
+      // Kill EVERY Haradrim on the map the moment Faramir arrives — both
+      // marching ranks and panicked wild ones. The blinking arrows have
+      // resolved into a volley.
+      if (game.wildHaradrim) game.wildHaradrim.length = 0;
+      if (game.haradrim) game.haradrim.length = 0;
+      if (game.haradrimInvestigators) game.haradrimInvestigators.length = 0;
+      // Rangers fan out into a semi-circle around Frodo. Tiles that land
+      // on a wall are dropped — better to have an asymmetric ring than
+      // overlap impassable terrain.
+      const fx = game.player.tx, fy = game.player.ty;
+      c.rangers = [];
+      for (const off of FARAMIR_RING_OFFSETS) {
+        const rx = fx + off.dx, ry = fy + off.dy;
+        if (rx < 0 || ry < 0 || rx >= COLS || ry >= ROWS) continue;
+        if (game.maze && game.maze[ry] && game.maze[ry][rx] === 1) continue;
+        c.rangers.push({ tx: rx, ty: ry });
+      }
+      game.bubble = {
+        text: "Mordor spies? I'll take you to my father!",
+        source: { x: c.tx * TILE + TILE / 2, y: c.ty * TILE + TILE / 2 },
+        untilMs: performance.now() + 4000,
+      };
+    }
+  } else if (c.phase === 'speaking') {
+    if (performance.now() - c.speakStartMs >= 3500) {
+      c.phase = 'done';
+      onLevelCleared();
+    }
+  }
+}
+
 function update(dt) {
   if (game.state === 'replay') { updateReplay(dt); return; }
   if (game.state === 'finale') { updateFinale(dt); return; }
+  // L6 Faramir freeze — animate the cinematic, suppress everything else.
+  if (game.faramirCinematic && game.faramirCinematic.phase !== 'done') {
+    updateFaramirCinematic(dt);
+    return;
+  }
   // L5 death pause — wait out the 500ms freeze, then run the deferred reset
   // and rejoin the normal play loop.
   if (game.state === 'dying') {
@@ -5702,6 +6828,22 @@ function update(dt) {
         source: game.boromir,
         untilMs: now + 1800,
       };
+      // Sync the rolling-taunt cadence so we don't overwrite the sprint shout
+      // immediately.
+      game.boromirLineIdx = 1;
+      game.boromirNextLineAtMs = now + 2200;
+    }
+    // Rolling Boromir taunts — alternates "It is a gift!" / "Give me the ring!"
+    // the entire chase so the player feels hunted whenever Boromir is on screen.
+    const TAUNTS = ['It is a gift!', 'Give me the ring!'];
+    if (now >= game.boromirNextLineAtMs) {
+      game.bubble = {
+        text: TAUNTS[game.boromirLineIdx % TAUNTS.length],
+        source: game.boromir,
+        untilMs: now + 2000,
+      };
+      game.boromirLineIdx = (game.boromirLineIdx + 1) % TAUNTS.length;
+      game.boromirNextLineAtMs = now + 2200;
     }
   }
 
@@ -6000,9 +7142,12 @@ function update(dt) {
     // The arrowIntervalMs knob controls the global cadence; every tick that
     // expires picks one random bush and fires. Tracks the last direction so
     // consecutive shots prefer different lanes (no machine-gun in one dir).
-    if (now >= game.nextArrowAtMs && game.forestBushTiles && game.forestBushTiles.size > 0) {
-      const bushKeys = Array.from(game.forestBushTiles);
-      const src = bushKeys[Math.floor(Math.random() * bushKeys.length)];
+    // Gondorian rangers fire from the trees (not the bushes). Pick a random
+    // tree tile each tick; the arrow flies outward into the adjacent walkable
+    // tiles, exactly as before.
+    if (now >= game.nextArrowAtMs && game.treeTiles && game.treeTiles.size > 0) {
+      const treeKeys = Array.from(game.treeTiles);
+      const src = treeKeys[Math.floor(Math.random() * treeKeys.length)];
       const [sx, sy] = src.split(',').map(Number);
       const usedDir = spawnForestArrowFrom(lvl, sx, sy, game.lastArrowDir);
       if (usedDir) game.lastArrowDir = usedDir;
@@ -6075,6 +7220,16 @@ function update(dt) {
   if (game.state === 'playing' && game.mode === 'marsh') {
     const lvl = LEVELS[game.level - 1];
     game.marshElapsedMs += dt * 1000;
+
+    // Crossing-the-ring-line trigger: if Frodo pushes further east than the
+    // Ring tile, the Witch-king starts hunting whether or not he picked it up
+    // — the Eye notices the Ringbearer's approach regardless of the choice.
+    if (game.marshRingSpawn &&
+        game.nazgulPhase === null &&
+        game.nazgulNextWarningAt === 0 &&
+        game.player.tx > game.marshRingSpawn.x) {
+      onRingTakenMarsh();
+    }
 
     // Nazgûl sweep state machine. Armed by onRingTakenMarsh; warning is the
     // hide grace, sweep is the lethal pass. During the sweep, Frodo must be
@@ -6304,6 +7459,9 @@ function samIsForestHidden() {
 }
 
 function loseLife() {
+  // DEBUG invincibility — toggled with 'x'. Lets the tester wander a level
+  // without resetting on every collision.
+  if (game.debugInvincible) return;
   // Mithril vest (L1) — while the silver-flash window is open the damage is
   // already absorbed, so this collision is a no-op.
   if (performance.now() < game.mithrilFlashUntilMs) return;
@@ -6330,6 +7488,14 @@ function loseLife() {
   if (game.mode === 'gate') {
     game.state = 'dying';
     game.deathFreezeUntilMs = performance.now() + 500;
+    return;
+  }
+  // L7 — full level restart: formation, orcs, nazgul, rubble all reset.
+  if (game.mode === 'osgiliath') {
+    game.shake = 0;
+    const level = LEVELS[game.level - 1];
+    startOsgiliathLevel(level);
+    updateCamera();
     return;
   }
   resetPositions();
@@ -6480,6 +7646,18 @@ const THEMES = {
     sinkDark: '#16201a', sinkMid: '#243024', sinkHi: '#36482e',
     fogColor: 'rgba(8, 14, 10, 0.78)',
     goalGlow: '#a8e0a0',
+  },
+  osgiliath: {
+    // L7 Osgiliath — ruined Gondorian river-city. Pale broken stone, ash sky,
+    // dark river water on the east edge; bridge planks read as worn stone.
+    bg: '#0a0a10',
+    wallDark: '#2a2620', wallMid: '#4a4438', wallShadow: '#161410',
+    floor: '#3a3830',         // cracked stone plaza
+    chasmDark: '#04080e', chasmMid: '#0c1428', chasmLight: '#1c2c50', // deep river
+    wadeDark: '#10202c', wadeMid: '#1c364a', wadeHi: '#3a5e7a',       // shallow water
+    bridgeDark: '#5a5044', bridgeMid: '#7a6e5c', bridgeHi: '#9a8e7c', // stone planks
+    rubbleDark: '#3a3428', rubbleMid: '#5a4e3c', rubbleHi: '#7a6e58', // cover piles
+    sewerDark: '#0a0608', sewerArch: '#3a302a',
   },
   gate: {
     // L5 Black Gate — dead basalt plain under a smoke-red sky. The path is
@@ -6632,6 +7810,50 @@ function render() {
     }
   }
 
+  // L6 — rocky ridge above the V. Rows 0–5 paint over the mossy forest
+  // floor with a stone palette + crag flecks so the elevation reads as
+  // weathered Gondorian highland. Per-row gradient: row 5 (touching the
+  // forest below) blends green-tinted mossy stone into the rock; row 0
+  // (the summit) is the darkest, coldest grey. Linear interp between
+  // a "bottom" mossy-stone palette and a "top" cold-stone palette.
+  if (game.mode === 'forest') {
+    const lerp = (a, b, t) => Math.round(a + (b - a) * t);
+    const mix = (c1, c2, t) => {
+      const p = (c) => [parseInt(c.slice(1,3),16), parseInt(c.slice(3,5),16), parseInt(c.slice(5,7),16)];
+      const [r1,g1,b1] = p(c1), [r2,g2,b2] = p(c2);
+      const r = lerp(r1,r2,t), g = lerp(g1,g2,t), b = lerp(b1,b2,t);
+      return `rgb(${r},${g},${b})`;
+    };
+    // Top of ridge (y=0) ↔ bottom (y=5). Bottom palette mixes forest moss
+    // into the stone; top palette is colder and darker.
+    const baseTop = '#22201c', baseBot = '#3a4030';
+    const midTop  = '#34302a', midBot  = '#566450';
+    const speckTop = '#0e0e0a', speckBot = '#1a2818';
+    const hiTop   = '#4a4438', hiBot   = '#7a8a6c';
+    for (let y = 0; y <= 5; y++) {
+      const t = y / 5;  // 0 at top → 1 at bottom (closer to forest)
+      const base = mix(baseTop, baseBot, t);
+      const mid  = mix(midTop, midBot, t);
+      const spk  = mix(speckTop, speckBot, t);
+      const hi   = mix(hiTop, hiBot, t);
+      for (let x = 0; x < COLS; x++) {
+        if (game.maze[y][x] !== 0) continue;
+        const px = x * TILE, py = y * TILE;
+        ctx.fillStyle = base;
+        ctx.fillRect(px, py, TILE, TILE);
+        ctx.fillStyle = mid;
+        ctx.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
+        // Deterministic speckle so the stone looks weathered, not flat.
+        const seed = (x * 53 + y * 19) & 31;
+        ctx.fillStyle = spk;
+        ctx.fillRect(px + 4 + (seed & 7), py + 5 + ((seed >> 2) & 7), 3, 2);
+        ctx.fillRect(px + 16 + ((seed >> 1) & 7), py + 18 + ((seed >> 3) & 7), 3, 2);
+        ctx.fillStyle = hi;
+        ctx.fillRect(px + 22 + ((seed >> 2) & 5), py + 9 + ((seed >> 4) & 5), 2, 2);
+      }
+    }
+  }
+
   // Spawn-room floor (classic mode only — marks where Frodo started).
   if (game.roomCenter) {
     for (let dy = -1; dy <= 1; dy++) {
@@ -6655,6 +7877,7 @@ function render() {
       const layoutCh = game.layout ? game.layout[y]?.[x] : null;
       if (layoutCh === 'O' || layoutCh === 'b' || layoutCh === 'l') continue;
       if (layoutCh === 'G' || layoutCh === 'o' || layoutCh === 'X') continue;  // Gate iron / opening / impassable rock — own passes.
+      if (layoutCh === 'M' || layoutCh === 't') continue;  // L7 marble house / torch — own passes.
       const isTomb = layoutCh === 'T';
       if (isTomb) {
         ctx.fillStyle = theme.tombShadow || '#3a2c1c';
@@ -6671,6 +7894,84 @@ function render() {
         ctx.fillStyle = theme.wallShadow;
         ctx.fillRect(x * TILE + 2, y * TILE + TILE - 4, TILE - 4, 2);
       }
+    }
+  }
+
+  // L7 — white-marble Gondor house walls. Pale stone with blackened/burnt
+  // streaks at varying positions (deterministic per-tile so it doesn't
+  // shimmer). Distinct from generic '#' rubble piles — these are tall
+  // proud structures, scorched but still standing.
+  if (game.osgMarbleTiles) {
+    for (const key of game.osgMarbleTiles) {
+      const [x, y] = key.split(',').map(Number);
+      const px = x * TILE, py = y * TILE;
+      // Shadow base.
+      ctx.fillStyle = '#1a1814';
+      ctx.fillRect(px, py, TILE, TILE);
+      // Pale marble body.
+      ctx.fillStyle = '#cfc8b8';
+      ctx.fillRect(px + 1, py + 1, TILE - 2, TILE - 3);
+      // Veining + highlight.
+      ctx.fillStyle = '#e8e2d2';
+      ctx.fillRect(px + 2, py + 2, TILE - 6, 2);
+      ctx.fillRect(px + 4, py + 6, 2, TILE - 12);
+      // Blackened burn streaks — deterministic mask from (x+y).
+      ctx.fillStyle = '#1c140e';
+      const m = (x * 7 + y * 13) % 8;
+      if (m < 3) {
+        ctx.fillRect(px + 6, py + 10, 4, TILE - 16);
+        ctx.fillRect(px + TILE - 10, py + 14, 3, TILE - 20);
+      } else if (m < 5) {
+        ctx.fillRect(px + 10, py + 4, TILE - 16, 3);
+        ctx.fillRect(px + 4, py + TILE - 8, TILE - 10, 3);
+      } else if (m < 7) {
+        ctx.fillRect(px + TILE - 8, py + 8, 3, TILE - 14);
+      }
+      // Dust line at bottom.
+      ctx.fillStyle = '#6a5e4c';
+      ctx.fillRect(px + 2, py + TILE - 3, TILE - 4, 2);
+    }
+  }
+
+  // L7 — torches. Drawn AS a tile (the torch base + a flickering flame).
+  // Flame shimmers based on performance.now so it reads as live.
+  if (game.osgTorchTiles) {
+    const now = performance.now();
+    for (const key of game.osgTorchTiles) {
+      const [x, y] = key.split(',').map(Number);
+      const px = x * TILE, py = y * TILE;
+      // Sconce base — dark iron block at bottom.
+      ctx.fillStyle = '#0a0806';
+      ctx.fillRect(px + TILE / 2 - 4, py + TILE - 12, 8, 10);
+      ctx.fillStyle = '#3a2418';
+      ctx.fillRect(px + TILE / 2 - 3, py + TILE - 11, 6, 8);
+      // Flame — three layered ellipses (outer orange, mid yellow, core white).
+      const flick = Math.sin(now / 90 + x * 0.7 + y * 1.3) * 0.5 + 0.5;
+      const fh = 12 + flick * 5;
+      const fw = 7 + flick * 2;
+      const fx = px + TILE / 2;
+      const fy = py + TILE - 14;
+      // Glow halo.
+      const grad = ctx.createRadialGradient(fx, fy - fh / 2, 0, fx, fy - fh / 2, TILE);
+      grad.addColorStop(0, 'rgba(255, 200, 100, 0.35)');
+      grad.addColorStop(1, 'rgba(255, 100, 30, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(px - TILE / 2, py - TILE / 2, TILE * 2, TILE * 2);
+      // Outer orange.
+      ctx.fillStyle = '#e84818';
+      ctx.beginPath();
+      ctx.ellipse(fx, fy - fh / 2, fw, fh, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Mid yellow.
+      ctx.fillStyle = '#ffb030';
+      ctx.beginPath();
+      ctx.ellipse(fx, fy - fh / 2 + 1, fw - 2, fh - 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Core bright.
+      ctx.fillStyle = '#fff0c8';
+      ctx.beginPath();
+      ctx.ellipse(fx, fy - fh / 2 + 2, fw - 4, fh - 6, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 
@@ -6731,6 +8032,110 @@ function render() {
       ctx.fillStyle = dark;
       ctx.fillRect(px + 6 + seed, py + TILE - 22, 4, 8);
       ctx.fillRect(px + TILE - 12 - (seed & 3), py + TILE - 20, 3, 6);
+    }
+  }
+
+  // L7 sewer grate — render the 5×3 goal block as a dark recessed iron grate
+  // (vertical bars + horizontal cross-bars) set into stone. Glows faintly so
+  // the player can spot it from across the east bank.
+  if (game.mode === 'osgiliath' && game.goalTiles) {
+    const glow = 0.55 + 0.25 * Math.sin(performance.now() / 320);
+    for (const k of game.goalTiles) {
+      const [x, y] = k.split(',').map(Number);
+      const px = x * TILE, py = y * TILE;
+      // Recessed stone frame.
+      ctx.fillStyle = '#1c1814';
+      ctx.fillRect(px, py, TILE, TILE);
+      ctx.fillStyle = '#3a3026';
+      ctx.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
+      // Black grate interior.
+      ctx.fillStyle = '#050402';
+      ctx.fillRect(px + 3, py + 3, TILE - 6, TILE - 6);
+      // Iron bars — three vertical, two horizontal.
+      ctx.fillStyle = '#2c2820';
+      const inner = TILE - 6;
+      ctx.fillRect(px + 3 + inner * 0.20, py + 3, 3, inner);
+      ctx.fillRect(px + 3 + inner * 0.46, py + 3, 3, inner);
+      ctx.fillRect(px + 3 + inner * 0.72, py + 3, 3, inner);
+      ctx.fillRect(px + 3, py + 3 + inner * 0.30, inner, 3);
+      ctx.fillRect(px + 3, py + 3 + inner * 0.62, inner, 3);
+      // Faint amber inner glow so the grate reads as "safety beyond."
+      ctx.fillStyle = `rgba(200, 140, 60, ${glow * 0.25})`;
+      ctx.fillRect(px + 4, py + 4, TILE - 8, TILE - 8);
+    }
+  }
+
+  // L7 Osgiliath — rubble collapse warning: pulsing red/orange flash on tiles
+  // that are about to become impassable (0.5 s window to escape).
+  if (game.mode === 'osgiliath' && game.osgRubbleWarnings && game.osgRubbleWarnings.length > 0) {
+    const nowR = performance.now();
+    for (const w of game.osgRubbleWarnings) {
+      const remain = w.dueMs - nowR;
+      if (remain <= 0) continue;
+      const flash = 0.55 + 0.35 * Math.sin(nowR / 60); // fast flicker
+      ctx.fillStyle = `rgba(220, 60, 10, ${flash * 0.72})`;
+      for (const t of w.tiles) {
+        ctx.fillRect(t.x * TILE, t.y * TILE, TILE, TILE);
+      }
+    }
+  }
+
+  // L7 Osgiliath — rope line from Faramir to Sméagol.
+  if (game.mode === 'osgiliath' && game.osgFormation && game.osgFormation.units.length > 0 && game.smeagol) {
+    const faramir = game.osgFormation.units[0];
+    ctx.save();
+    ctx.strokeStyle = 'rgba(160, 110, 50, 0.75)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(Math.round(faramir.x), Math.round(faramir.y));
+    ctx.lineTo(Math.round(game.smeagol.x), Math.round(game.smeagol.y));
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // L7 Osgiliath — crumbling building tiles: dark broken overlay on the marble
+  // tiles that are actively shedding rubble (shows which part of the building
+  // is about to collapse — equal count to rubble tiles on the ground).
+  if (game.mode === 'osgiliath' && game.osgCrumblingBuildingTiles && game.osgCrumblingBuildingTiles.length > 0) {
+    const flicker = 0.62 + 0.28 * Math.sin(performance.now() / 65);
+    for (const c of game.osgCrumblingBuildingTiles) {
+      const px2 = c.x * TILE, py2 = c.y * TILE;
+      // Dark stone base
+      ctx.fillStyle = `rgba(22, 18, 14, ${flicker * 0.85})`;
+      ctx.fillRect(px2, py2, TILE, TILE);
+      // Diagonal crack lines — like masonry splitting
+      ctx.save();
+      ctx.strokeStyle = `rgba(100, 80, 55, ${flicker * 0.65})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(px2 + 2, py2 + 2); ctx.lineTo(px2 + TILE - 2, py2 + TILE - 2);
+      ctx.moveTo(px2 + TILE - 2, py2 + 2); ctx.lineTo(px2 + 2, py2 + TILE - 2);
+      ctx.moveTo(px2 + TILE / 2, py2); ctx.lineTo(px2 + TILE / 2 + 4, py2 + TILE / 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // L7 Osgiliath — escort radius halo: faint gold overlay on tiles within
+  // escortRadius of any living formation unit.  Shrinks with ranger count.
+  if (game.mode === 'osgiliath' && game.osgFormation && game.osgFormation.units.length > 0) {
+    const escR = LEVELS[game.level - 1]?.escortRadius || 5;
+    const alpha = 0.08 + 0.04 * (game.osgFormation.units.length / 5);
+    ctx.fillStyle = `rgba(240, 200, 80, ${alpha})`;
+    const seen = new Set();
+    for (const u of game.osgFormation.units) {
+      for (let dy = -escR; dy <= escR; dy++) {
+        for (let dx = -escR; dx <= escR; dx++) {
+          if (Math.abs(dx) + Math.abs(dy) > escR) continue;
+          const tx = u.tx + dx, ty = u.ty + dy;
+          const k = `${tx},${ty}`;
+          if (seen.has(k)) continue;
+          seen.add(k);
+          if (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) continue;
+          ctx.fillRect(tx * TILE, ty * TILE, TILE, TILE);
+        }
+      }
     }
   }
 
@@ -6938,6 +8343,25 @@ function render() {
       ctx.fillRect(x * TILE + 2, y * TILE + 2, TILE - 4, TILE - 4);
       ctx.fillStyle = chasmLight;
       ctx.fillRect(x * TILE + 6, y * TILE + 6, TILE - 12, TILE - 12);
+    }
+  }
+
+  // L7 — shallow wade water. Slower than wading deep, drawn as a layered
+  // teal so it reads as "still walkable but you're in the river."
+  if (game.osgWadeTiles) {
+    const wDark = theme.wadeDark || '#10202c';
+    const wMid  = theme.wadeMid  || '#1c364a';
+    const wHi   = theme.wadeHi   || '#3a5e7a';
+    for (const key of game.osgWadeTiles) {
+      const [x, y] = key.split(',').map(Number);
+      ctx.fillStyle = wDark;
+      ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+      ctx.fillStyle = wMid;
+      ctx.fillRect(x * TILE + 2, y * TILE + 2, TILE - 4, TILE - 4);
+      // Subtle ripple — single horizontal highlight band that shifts with x+y.
+      ctx.fillStyle = wHi;
+      const band = ((x + y) % 3) * 4;
+      ctx.fillRect(x * TILE + 4, y * TILE + 10 + band, TILE - 8, 2);
     }
   }
 
@@ -7351,6 +8775,70 @@ function render() {
     for (const inv of game.haradrimInvestigators) inv.draw(ctx);
     if (game.wildHaradrim) for (const wh of game.wildHaradrim) wh.draw(ctx);
     if (game.oliphaunts) for (const oli of game.oliphaunts) oli.draw(ctx);
+    // L6 ending cinematic.
+    if (game.faramirCinematic && SPRITES.faramir) {
+      const c = game.faramirCinematic;
+      // Blinking red arrow over every targeted Haradrim during the walking
+      // phase. ~5 Hz blink via sin(now/100). The arrow is a short
+      // downward-pointing chevron sitting one tile above the target so it
+      // reads as "incoming from above" rather than overlapping the sprite.
+      if (c.phase === 'walking' && c.haradrimTargets) {
+        const blinkOn = Math.sin(performance.now() / 100) > 0;
+        if (blinkOn) {
+          ctx.fillStyle = '#e84020';
+          ctx.strokeStyle = '#3a0a04';
+          ctx.lineWidth = 1;
+          for (const t of c.haradrimTargets) {
+            const cx = t.tx * TILE + TILE / 2;
+            const topY = t.ty * TILE - 14;
+            // Shaft.
+            ctx.fillRect(cx - 1, topY, 2, 10);
+            // Arrowhead — small downward triangle pointing at the target.
+            ctx.beginPath();
+            ctx.moveTo(cx - 5, topY + 8);
+            ctx.lineTo(cx + 5, topY + 8);
+            ctx.lineTo(cx,     topY + 14);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+        }
+      }
+      // Ranger flanks — Faramir sprite at each follower tile with a brown
+      // hood painted over the head (rangers wear the camouflage hood of
+      // Ithilien; Faramir himself goes bare-headed so the player can pick
+      // him out as the captain).
+      if (c.rangers && c.rangers.length > 0) {
+        const sw = SPRITES.faramir.width, sh = SPRITES.faramir.height;
+        for (const r of c.rangers) {
+          const rx = Math.round(r.tx * TILE + TILE / 2 - sw / 2);
+          const ry = Math.round(r.ty * TILE + TILE / 2 - sh / 2);
+          ctx.drawImage(SPRITES.faramir, rx, ry);
+          // Brown hood — wide arc covering hair + ears + drape over the
+          // shoulders. Drawn as three stacked shapes: dark hood base,
+          // mid-tone front, lighter hood-edge highlight.
+          const hoodW = Math.round(sw * 0.75);
+          const hoodH = Math.round(sh * 0.42);
+          const hx = rx + Math.round((sw - hoodW) / 2);
+          const hy = ry + 2;
+          ctx.fillStyle = '#2c1c0c';
+          ctx.beginPath();
+          ctx.ellipse(hx + hoodW / 2, hy + hoodH * 0.6, hoodW / 2, hoodH * 0.6, 0, Math.PI, 0, true);
+          ctx.fill();
+          ctx.fillStyle = '#4a2c14';
+          ctx.beginPath();
+          ctx.ellipse(hx + hoodW / 2, hy + hoodH * 0.65, hoodW / 2 - 2, hoodH * 0.55, 0, Math.PI, 0, true);
+          ctx.fill();
+          ctx.fillStyle = '#6e421e';
+          ctx.fillRect(hx + 2, hy + Math.round(hoodH * 0.55), hoodW - 4, 2);
+        }
+      }
+      // Faramir himself — drawn last so he sits visually on top of his
+      // flanks if any tile overlap occurs at sub-pixel boundaries.
+      const sx = c.tx * TILE + TILE / 2 - SPRITES.faramir.width / 2;
+      const sy = c.ty * TILE + TILE / 2 - SPRITES.faramir.height / 2;
+      ctx.drawImage(SPRITES.faramir, Math.round(sx), Math.round(sy));
+    }
     // L6 — arrow telegraphs (red dashed lane during the 600ms warning) and
     // arrow-in-flight (bright streak from src to tipDist). Drawn after the
     // entity pass so they read clearly even over Haradrim/Oliphaunts.
@@ -7763,6 +9251,124 @@ function render() {
     }
   }
 
+  // L7 Osgiliath — Nazgûl sweep overlay (same visual language as marsh).
+  if (game.mode === 'osgiliath' && game.state !== 'replay') {
+    const lvlO = LEVELS[game.level - 1];
+    if (game.nazgulPhase === 'warning') {
+      const elapsed = performance.now() - game.osgNazgulSweepStartMs;
+      const remain  = Math.max(0, (lvlO.nazgulWarningMs || 1800) - elapsed);
+      const flash   = 0.55 + 0.35 * Math.sin(performance.now() / 80);
+      ctx.save();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(0,0,0,0.70)';
+      ctx.fillRect(0, vh * 0.35 - 45, vw, 90);
+      ctx.fillStyle = `rgba(220, 30, 20, ${flash})`;
+      ctx.font = 'bold 30px monospace';
+      ctx.fillText('Nazgûl overhead — HIDE!', vw / 2, vh * 0.35 - 14);
+      const rubblePending = game.osgRubbleWarnings && game.osgRubbleWarnings.length > 0;
+      ctx.fillStyle = '#ffe6a0';
+      ctx.font = 'bold 22px monospace';
+      ctx.fillText(rubblePending ? 'Building is falling!' : 'Get in cover!', vw / 2, vh * 0.35 + 18);
+      ctx.fillStyle = '#e6d9b8'; ctx.font = '12px monospace';
+      ctx.fillText(`${(remain / 1000).toFixed(1)}s`, vw / 2, vh * 0.35 + 42);
+      ctx.restore();
+    } else if (game.nazgulPhase === 'sweep') {
+      const elapsed = performance.now() - game.osgNazgulSweepStartMs;
+      const t = Math.max(0, Math.min(1, elapsed / (lvlO.nazgulSweepMs || 700)));
+      const isBuildingStrike = game.osgSweepsFired % 2 === 1;
+
+      // Alternating entry: even sweep top→bottom, odd sweep bottom→top.
+      const fromTop = game.osgSweepsFired % 2 === 0;
+      const entryY  = fromTop ? -120 : vh + 120;
+      const exitYv  = fromTop ? vh + 120 : -120;
+
+      // Target position (where the impact happens at t=0.5).
+      let targetX, targetY;
+      if (isBuildingStrike && game.osgNazgulDiveTargetTile) {
+        targetX = game.osgNazgulDiveTargetTile.x * TILE - game.cameraX + TILE / 2;
+        targetY = game.osgNazgulDiveTargetTile.y * TILE - game.cameraY + TILE / 2;
+      } else if (game.osgNazgulSoldierTarget) {
+        targetX = game.osgNazgulSoldierTarget.px - game.cameraX;
+        targetY = game.osgNazgulSoldierTarget.py - game.cameraY;
+      } else {
+        targetX = vw / 2; targetY = vh / 2;
+      }
+
+      // Ease-out approach (decelerates near target), ease-in exit (accelerates away) — simulates swoop.
+      const nazY = t < 0.5
+        ? entryY  + (1 - (1 - t * 2) ** 2)  * (targetY - entryY)
+        : targetY + ((t - 0.5) * 2) ** 2     * (exitYv  - targetY);
+      const nazX = targetX + Math.sin(t * Math.PI) * 36;
+
+      // Proximity scale: 1× at the screen edge, 2× when directly over Frodo.
+      const frodoSX = game.player.x - game.cameraX;
+      const frodoSY = game.player.y - game.cameraY;
+      const distToFrodo = Math.hypot(nazX - frodoSX, nazY - frodoSY);
+      const maxProxDist = Math.hypot(vw, vh) * 0.55;
+      const ps = 1 + Math.max(0, 1 - distToFrodo / maxProxDist); // 1.0 → 2.0
+
+      // Tilt: tilts forward on descent, back on ascent.
+      const tiltDir = fromTop ? 1 : -1;
+      const tilt = tiltDir * (t < 0.5 ? -0.4 + t * 0.8 : 0.4 - (t - 0.5) * 0.8);
+
+      // Draw body + wings, all dimensions scaled by ps.
+      const diveT = t < 0.5 ? t * 2 : (1 - t) * 2; // 0→1→0 (peak at impact)
+      ctx.save();
+      ctx.globalAlpha = 0.90;
+      ctx.fillStyle = '#060306';
+      ctx.beginPath();
+      ctx.ellipse(nazX, nazY, 44 * ps, 28 * ps, tilt, 0, Math.PI * 2);
+      ctx.fill();
+      const wSpan = (96 + diveT * 32) * ps;
+      const wLift = tiltDir * (-24 + diveT * 44) * ps;
+      ctx.beginPath();
+      ctx.moveTo(nazX, nazY);
+      ctx.lineTo(nazX - wSpan, nazY + wLift);
+      ctx.lineTo(nazX - wSpan * 0.45, nazY + 28 * ps * tiltDir);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(nazX, nazY);
+      ctx.lineTo(nazX + wSpan, nazY + wLift);
+      ctx.lineTo(nazX + wSpan * 0.45, nazY + 28 * ps * tiltDir);
+      ctx.closePath();
+      ctx.fill();
+      // Tattered shroud trailing in the direction of travel.
+      ctx.globalAlpha = 0.42;
+      const shroudBase = nazY - tiltDir * 28 * ps;
+      const shroudTip  = shroudBase - tiltDir * 60 * ps;
+      ctx.beginPath();
+      ctx.moveTo(nazX, shroudBase);
+      ctx.lineTo(nazX - 22 * ps, shroudTip);
+      ctx.lineTo(nazX + 22 * ps, shroudTip);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Impact flash at t ≈ 0.5.
+      if (t > 0.44 && t < 0.56) {
+        const flashA = 1 - Math.abs(t - 0.5) / 0.06;
+        ctx.fillStyle = isBuildingStrike
+          ? `rgba(255, 100, 20, ${flashA * 0.60})`
+          : `rgba(180,  30, 10, ${flashA * 0.40})`;
+        ctx.fillRect(0, 0, vw, vh);
+      }
+
+      // Screech text follows the Nazgûl's X position.
+      const screechAlpha = Math.sin(t * Math.PI);
+      const wobble = Math.sin(performance.now() / 30) * 4;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, screechAlpha);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = 'bold italic 40px monospace';
+      ctx.fillStyle = '#000';
+      ctx.fillText('EEEEEEEEE!!', nazX + 2, vh * 0.28 + wobble + 2);
+      ctx.fillStyle = '#d62018';
+      ctx.fillText('EEEEEEEEE!!', nazX, vh * 0.28 + wobble);
+      ctx.restore();
+    }
+  }
+
   // Damage flash.
   if (game.flash > 0) {
     ctx.fillStyle = `rgba(200, 30, 30, ${game.flash / 40})`;
@@ -7880,7 +9486,6 @@ function buildLevelSelect() {
 // elsewhere, so we render into fresh canvases for the DOM to avoid stealing
 // them from the live game).
 const ALLIES_FOR_MENU = [
-  { sprite: 'frodo',    name: 'Frodo' },
   { sprite: 'sam',      name: 'Sam' },
   { sprite: 'smeagol',  name: 'Sméagol' },
   { sprite: 'gandalf',  name: 'Gandalf' },
@@ -7892,9 +9497,30 @@ const ALLIES_FOR_MENU = [
 function buildAlliesPanel() {
   const panel = document.createElement('div');
   panel.id = 'allies-panel';
+  const youAre = document.createElement('div');
+  youAre.className = 'allies-heading';
+  youAre.textContent = 'Look for this figure — this is you!';
+  panel.appendChild(youAre);
+  const frodoRow = document.createElement('div');
+  frodoRow.className = 'allies-row frodo-solo';
+  const frodoSrc = SPRITES['frodo'];
+  if (frodoSrc) {
+    const cell = document.createElement('div');
+    cell.className = 'ally-cell';
+    const c = document.createElement('canvas');
+    c.width = frodoSrc.width;
+    c.height = frodoSrc.height;
+    c.getContext('2d').drawImage(frodoSrc, 0, 0);
+    cell.appendChild(c);
+    const label = document.createElement('span');
+    label.textContent = 'Frodo';
+    cell.appendChild(label);
+    frodoRow.appendChild(cell);
+  }
+  panel.appendChild(frodoRow);
   const heading = document.createElement('div');
   heading.className = 'allies-heading';
-  heading.textContent = 'These are your allies — use arrow keys to move';
+  heading.textContent = 'These are your allies. Move with arrow keys. Complete each level’s task to win the game, ringbearer. Good luck!';
   panel.appendChild(heading);
   const row = document.createElement('div');
   row.className = 'allies-row';
