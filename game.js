@@ -984,6 +984,323 @@ function buildOsgiliathLayout() {
 }
 const MAZE_OSGILIATH = buildOsgiliathLayout();
 
+// L8 — Cirith Ungol (The Stairs). 18 cols × 90 rows. A pure precision-
+// platforming ascent: zigzag stair, no railings, void on both sides (fatal),
+// crumble tiles (C) that collapse 0.9 s after a unit steps on them, lembas
+// pickups (@ standard / $ hard) on dead-end side spurs. Frodo spawns near
+// the bottom; the tunnel mouth (>) at the top is the goal. Watchers (Y) flank
+// the gate as decorative walls. No enemies. Climb is split into 4 sections
+// with safe rest landings between them (see L8.md for full design):
+//   rows 86-71  : Section 1 — SPEED  (long crumble strips, can't linger)
+//   rows 70-68  : rest landing 1
+//   rows 67-48  : Section 2 — PRECISION (1-wide bridges, edge-adjacent)
+//   rows 47-45  : rest landing 2
+//   rows 44-24  : Section 3 — LEMBAS TEMPTATION (side spurs across crumbles)
+//   rows 23-21  : rest landing 3
+//   rows 20-2   : Section 4 — WINDING (zigzag; Gollum vanishes at row 12)
+const MAZE_CIRITH_UNGOL = [
+  '~~~~~~~~~~~~~~~~~~', // 0 — Mordor sky / mountain horizon
+  '~~~~~~~~~~~~~~~~~~', // 1 — sky
+  '~~~~~~~~>~~~~~~~~~', // 2 — tunnel mouth (goal at x=8). Render paints arch.
+  // 3-20 — SECTION 4 — WINDING ON CRUMBLING ROCKS (zigzag across the screen,
+  // every step is a crumble — telegraphed by cracks but timed once you land)
+  '~~~~~~~CC~~~~~~~~~', // 3
+  '~~~~~~CC~~~~~~~~~~', // 4
+  '~~~~~CC~~~~~~~~~~~', // 5
+  '~~~~CC~~~~~~~~~~~~', // 6
+  '~~~CC~~~~~~~~~~~~~', // 7
+  '~~CC~~~~~~~~~~~~~~', // 8
+  '~CC~~~~~~~~~~~~~~~', // 9
+  '~CC~~~~~~~~~~~~~~~', // 10
+  '~~CC~~~~~~~~~~~~~~', // 11
+  '~~~CC~~~~~~~~~~~~~', // 12 — Gollum vanishes around here
+  '~~~~CC~~~~~~~~~~~~', // 13
+  '~~~~~CC~~~~~~~~~~~', // 14
+  '~~~~~~CC~~~~~~~~~~', // 15
+  '~~~~~~~CC~~~~~~~~~', // 16
+  '~~~~~~~~CC~~~~~~~~', // 17
+  '~~~~~~~~~CC$~~~~~~', // 18 — hard lembas $ at end of the rightmost reach
+  '~~~~~~~~CC~~~~~~~~', // 19
+  '~~~~~~~CCC~~~~~~~~', // 20 — last 3-tile pause before the rest landing
+  // 21-48 — SECTION 3 — LEMBAS WEAVE. Main path 2 wide, snaking far LEFT
+  // (cols 3-4) then far RIGHT (cols 10-11). Four grab areas:
+  //   row 43  — 6-LINE: 6 lembas in a row, 1 crumble entry (LEFT-side spur)
+  //   row 38-42 — LEFT JACKPOT: 9 lembas (3x3 chamber), 2 crumble rows
+  //   row 29  — 6-LINE: 6 lembas in a row, 1 crumble entry (RIGHT-side spur)
+  //   row 24-28 — RIGHT JACKPOT: 9 lembas (3x3 chamber), 2 crumble rows
+  '~~~~~~~~..~~~~~~~~', // 21 — exit to winding, cols 8-9
+  '~~~~~~~~~..~~~~~~~', // 22 — drift left back toward center
+  '~~~~~~~~~~..~~~~~~', // 23 — above RIGHT jackpot
+  '~~~~~~~~~~..CCC@@@', // 24 — RIGHT JACKPOT row 3: 3 crumbles (cols 12-14) + 3 lembas (cols 15-17)
+  '~~~~~~~~~~..CCC@@@', // 25 — RIGHT JACKPOT row 2
+  '~~~~~~~~~~..CCC@@@', // 26 — RIGHT JACKPOT row 1 (reach lembas by crossing 3 crumbles)
+  '~~~~~~~~~~..C~~~~~', // 27 — RIGHT JACKPOT 2nd crumble row
+  '~~~~~~~~~~..C~~~~~', // 28 — RIGHT JACKPOT 1st crumble row
+  '~~~@@@@@@C..~~~~~~', // 29 — 6-LINE (right side): 6 lembas via 1 crumble
+  '~~~C~~~~~~..~~~~~~', // 30 — far-right reach + LEFT SPUR crumble at col 3
+  '~~~C~~~~~..~~~~~~~', // 31 — drift LEFT, col 3 crumble continues
+  '~~~C~~~~..~~~~~~~~', // 32 — col 3 crumble
+  '~~~CCCC..~~~~~~~~~', // 33 — LEFT SPUR base: cols 3-6 crumble joining main path at cols 7-8
+  '~~~~~~..~~~~~~~~~~', // 34
+  '~~~~~..~~~~~~~~~~~', // 35
+  '~~~~..~~~~~~~~~~~~', // 36
+  '~~~~..~~~~~~~~~~~~', // 37 — above LEFT jackpot
+  '@@@C.~~~~~~~~~~~~~', // 38 — LEFT JACKPOT row 3: col 3 crumble (was safe), col 4 stays safe
+  '@@@C.~~~~~~~~~~~~~', // 39 — LEFT JACKPOT row 2
+  '@@@C.~~~~~~~~~~~~~', // 40 — LEFT JACKPOT row 1
+  '~~CC.~~~~~~~~~~~~~', // 41 — LEFT JACKPOT 2nd crumble row (col 3 now crumble too)
+  '~~CC.~~~~~~~~~~~~~', // 42 — LEFT JACKPOT 1st crumble row
+  '~~~C.C@@@@@@~~~~~~', // 43 — 6-LINE (left side): main path col 3 now crumble
+  '~~~C.~~~~~~~~~~~~~', // 44 — far-left reach (col 3 crumble; safe corridor narrows to col 4)
+  '~~~~..~~~~~~~~~~~~', // 45 — drift LEFT from center
+  '~~~~~..~~~~~~~~~~~', // 46
+  '~~~~~~..~~~~~~~~~~', // 47
+  // 48-67 — SECTION 2 — PRECISION (1-wide bridges that sweep FAR left and right;
+  // mid-bridge crumbles you must commit to). The leg spans now reach across the
+  // map rather than nudging by a single tile.
+  '~~~~~~~...~~~~~~~~', // 48 — exit pad from rest 2 / entry from lembas weave
+  '~~~~~~~.~~~~~~~~~~', // 49
+  '~~~~~~~.~~~~~~~~~~', // 50
+  '~~~~~~..~~~~~~~~~~', // 51 — start sweeping LEFT
+  '~~~~~..~~~~~~~~~~~', // 52
+  '~~~~..~~~~~~~~~~~~', // 53
+  '~~~CC~~~~~~~~~~~~~', // 54 — far-left crumble bridge
+  '~~~..~~~~~~~~~~~~~', // 55
+  '~~~..~~~~~~~~~~~~~', // 56
+  '~~~...~~~~~~~~~~~~', // 57 — left landing pad
+  '~~~~..~~~~~~~~~~~~', // 58 — start sweeping RIGHT
+  '~~~~~..~~~~~~~~~~~', // 59
+  '~~~~~~..~~~~~~~~~~', // 60
+  '~~~~~~~..~~~~~~~~~', // 61
+  '~~~~~~~~..~~~~~~~~', // 62
+  '~~~~~~~~~..~~~~~~~', // 63
+  '~~~~~~~~~~CC~~~~~~', // 64 — far-right crumble bridge
+  '~~~~~~~~~..~~~~~~~', // 65
+  '~~~~~~~~..~~~~~~~~', // 66
+  '~~~~~~~...~~~~~~~~', // 67 — wide pad back to center, entering rest 1
+  // REST LANDING 1
+  '~~~~~~~...~~~~~~~~', // 68
+  '~~~~~~~...~~~~~~~~', // 69
+  '~~~~~~~...~~~~~~~~', // 70
+  // 71-86 — SECTION 1 — BACK AND FORTH (2-wide path snakes left-right with
+  // 2-wide crumble bridges interspersed at the lateral jumps). Telegraphed
+  // crumbles; the meander itself is the difficulty.
+  '~~~~~~~..~~~~~~~~~', // 71 — exit to rest pad at row 70 (cols 7-8)
+  '~~~~~~..~~~~~~~~~~', // 72 — drift LEFT
+  '~~~~~CC~~~~~~~~~~~', // 73 — crumble bridge (cols 5-6)
+  '~~~~..~~~~~~~~~~~~', // 74 — left lean (cols 4-5)
+  '~~~..~~~~~~~~~~~~~', // 75 — far LEFT (cols 3-4)
+  '~~~CC~~~~~~~~~~~~~', // 76 — crumble bridge (cols 3-4)
+  '~~~~..~~~~~~~~~~~~', // 77 — drift back RIGHT (cols 4-5)
+  '~~~~~..~~~~~~~~~~~', // 78 — (cols 5-6)
+  '~~~~~~CC~~~~~~~~~~', // 79 — crumble bridge (cols 6-7)
+  '~~~~~~~..~~~~~~~~~', // 80 — center pause (cols 7-8)
+  '~~~~~~~~..~~~~~~~~', // 81 — drift RIGHT
+  '~~~~~~~~~CC~~~~~~~', // 82 — crumble bridge (cols 9-10)
+  '~~~~~~~~~~..~~~~~~', // 83 — far RIGHT (cols 10-11)
+  '~~~~~~~~~~..~~~~~~', // 84
+  '~~~~~~~~~CC~~~~~~~', // 85 — crumble bridge (cols 9-10) back toward center
+  '~~~~~~~~..~~~~~~~~', // 86 — entry from straight verticality (cols 8-9)
+  // 87-106 — STRAIGHT VERTICALITY (20 rows). 2-wide stable stone column at
+  // cols 8-9. After the gate-and-watchers spawn, Frodo climbs straight up
+  // this rock chimney before the back-and-forth meander begins at row 86.
+  '~~~~~~~~..~~~~~~~~', // 87
+  '~~~~~~~~..~~~~~~~~', // 88
+  '~~~~~~~~..~~~~~~~~', // 89
+  '~~~~~~~~..~~~~~~~~', // 90
+  '~~~~~~~~..~~~~~~~~', // 91
+  '~~~~~~~~..~~~~~~~~', // 92
+  '~~~~~~~~..~~~~~~~~', // 93
+  '~~~~~~~~..~~~~~~~~', // 94
+  '~~~~~~~~..~~~~~~~~', // 95
+  '~~~~~~~~..~~~~~~~~', // 96
+  '~~~~~~~~..~~~~~~~~', // 97
+  '~~~~~~~~..~~~~~~~~', // 98
+  '~~~~~~~~..~~~~~~~~', // 99
+  '~~~~~~~~..~~~~~~~~', // 100
+  '~~~~~~~~..~~~~~~~~', // 101
+  '~~~~~~~~..~~~~~~~~', // 102
+  '~~~~~~~~..~~~~~~~~', // 103
+  '~~~~~~~~..~~~~~~~~', // 104
+  '~~~~~~~~..~~~~~~~~', // 105
+  '~~~~~~~~..~~~~~~~~', // 106
+  '~~~~~~~...~~~~~~~~', // 107 — safe pad above gate (3 wide, cols 7-9)
+  '~~~~~~~Fsm~~~~~~~~', // 108 — Frodo / Sam / Gollum spawn row (cols 7/8/9)
+  '~~~~~~Y...Y~~~~~~~', // 109 — Watchers of Cirith Ungol flank the gate floor
+];
+
+// L9 — Shelob's Lair (v2). 60×40 maze. See L9.md for full design. Frodo
+// enters top-left (F=2,5), exits top-right via daylight slit (>=58,5).
+// Vision radius 3 (fog-of-war added in a later pass). Key chars (shelobMode
+// in parseFixedMaze):
+//   . floor   # cave wall   w web (walkable, slow + lock + spider summon)
+//   e egg sac (impassable, breakable for bonus + adjacent spider drops)
+//   t torch pickup (walkable; +2 radius, 10 s)
+//   P Phial of Galadriel (walkable; one-shot pickup; arms SPACE invoke)
+//   h hide pocket (walkable; safe from Shelob sweep, subtly brightened)
+//   S Shelob corridor tag (walkable floor; tagged for sweep logic)
+//   F Frodo spawn   g Gollum zone A marker   G Gollum zone B marker
+//   > exit goal (daylight)
+const MAZE_SHELOBS_LAIR = [
+  '############################################################', //  0
+  '############################################################', //  1
+  '############################################################', //  2
+  '############################################################', //  3
+  '######t######################################t##############', //  4  torches (6,4) (45,4) — N dead-ends
+  '#.F...www..#######t##########################.##########..>#', //  5  Frodo (2,5); goal (58,5); torch (18,5); 3 entry-corridor webs (teach the slow)
+  '#########.########.######...e################.ww..#........#', //  6  egg sac (28,6); east-side row-6 webs (46,6)(47,6)
+  '########.....ww###.######.###################.#######.#.##.#', //  7  Gollum A chamber north edge; east-half webs (13,7)(14,7)
+  '########..t..ww###....ww..###################.#######.#.##.#', //  8  torch (10,8); east-half webs (13,8)(14,8); row-8 tunnel webs (22,8)(23,8)
+  '########....g......###.##...www...###########.#######e#.####', //  9  Gollum A spawn (12,9); main-tunnel webs (28-30,9); egg sac (53,9)
+  '########.....ww###.###.##.####.##############.#########.####', // 10  east-half webs (13,10)(14,10)
+  '########.....ww###..ww.##.####.##############.#########.####', // 11  east-half webs (13,11)(14,11); bridge webs (20,11)(21,11)
+  '############.#####.######.####.##############.ww........####', // 12  row-12 east tunnel; chamber-north-edge webs (46,12)(47,12)
+  '############.#####.######.####.###################..ww..####', // 13  Gollum B chamber webs (52,13)(53,13)
+  '############.#####.######.####.###################..t...####', // 14  torch (52,14) inside chamber
+  '############.#####.######.####.###################..G...####', // 15  Gollum B spawn (52,15)
+  '############.#####.######.####.###################ww....####', // 16  Gollum B chamber webs (50,16)(51,16)
+  '############.#####.######.####.#################........####', // 17  chamber west exit row 17 cols 48-50
+  '############.#h###.###h##.#h##.####h########h#####.#########', // 18  NORTH HIDE POCKETS — cols 14, 22, 27, 35, 44
+  '############w#w###w###w##w#w##w####w########w#####w#########', // 19  pocket/descent connectors — all webbed (tunnels to hide are silked)
+  '############SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS#########', // 20  SHELOB CORRIDOR cols 12-50 — entire central pathway acts as webs
+  '############w###w###w###w###w##w####w###w####w##w###########', // 21  pocket/descent connectors — all webbed (tunnels to hide are silked)
+  '############.###h###.###h###h##.####h###.####h##.###########', // 22  SOUTH HIDE POCKETS — cols 16, 24, 28, 36, 45
+  '############.#######.##########.########.#######.###########', // 23
+  '############.#######.##########.########.#######.###########', // 24
+  '####.w.t.www.#######.##########.########.#######.###########', // 25  Phial passage with webs (5,25)(9-11,25); torch (7,25)
+  '####w###############.##########.########.#######.###########', // 26  Phial descent web (4,26)
+  '####w###############.##########.########.#######.###########', // 27  Phial descent web (4,27)
+  '####P###############.....www............ww.......###########', // 28  Phial (4,28); east-tunnel webs (25-27,28)(40-41,28)
+  '######################.########.###.#########.##############', // 29
+  '######################.wwwwwwww.###.#########.##############', // 30  WEB MAZE entry (22,30); 9-tile-wide web mat row 30
+  '######################wwwwwwwww.###.#########.##############', // 31
+  '######################wwwwwwwww.###e#########.##############', // 32  egg sac (35,32) — lembas inside (approach from above)
+  '######################wwwwwwwww####.#########.##############', // 33
+  '######################wwwwww.ww####.#########.##############', // 34  WEB MAZE exit (28,34)
+  '############################.######.#########.##############', // 35
+  '############################.......ww.......ww.....#########', // 36  deep-south tunnel; webs (35-36,36)(44-45,36)
+  '############################################################', // 37
+  '############################################################', // 38
+  '############################################################', // 39
+];
+
+// L10 — The Tower (Cirith Ungol). 18 cols × 100 rows. Player is SAM (the role
+// reversal). A Frogger-style dodge-and-hide ascent: stacked lane-floors joined
+// by single-tile stair chokepoints that zig-zag side to side, so each floor is
+// a crossing. Sam spawns at the under-gate (M, bottom), climbs to Frodo's cell
+// (C, summit), then escorts Frodo back down to the gate (>). Built + BFS-verified
+// by /tmp/build_l10.js (see L10.md). Tile chars (towerMode in parseFixedMaze):
+//   # wall   . floor   S stair lane   p pillar/hide-pocket   ^ parapet edge
+//   ~ void (fatal)   [ ] left/right faction spawn doors   * arrow-slit
+//   B barrel chute   R ring power-up   @ lembas   M Sam spawn   C Frodo's cell
+//   > under-gate (descent goal)   Y Watcher statue
+// Floors (bottom→top): under-gate, crossfire intro, crossfire (busier),
+// stair-fall (diagonal S + barrel chute B), pillar courtyard (Shagrat/Gorbag
+// landing + Ring), parapet (^ walkway over the ~ drop), arrow gallery (* slits),
+// spiral (central block, lone sentries + Ring), summit cell.
+const MAZE_TOWER = [
+  '##################', // 0
+  '#.=............=.#', // 1
+  '#.......C........#', // 2
+  '#................#', // 3
+  '#................#', // 4
+  '#..=.............#', // 5
+  '#................#', // 6
+  '#######DD#########', // 7
+  '#..............=.#', // 8
+  '#.=..............#', // 9
+  '#............p...#', // 10
+  '#................#', // 11
+  '#.....######.....#', // 12
+  '#..R..######.....#', // 13
+  '#.....######.....#', // 14
+  '#.....######.....#', // 15
+  '#...p............#', // 16
+  '#.............@..#', // 17
+  '#...=............#', // 18
+  '##############DDD#', // 19
+  '#................#', // 20
+  '#..........=.....#', // 21
+  '#....@..=........#', // 22
+  '#................#', // 23
+  '*............=...#', // 24
+  '#..p.............#', // 25
+  '#................*', // 26
+  '#..........@.....#', // 27
+  '*.....=..........#', // 28
+  '#.......@........#', // 29
+  '#................#', // 30
+  '##DD##############', // 31
+  '#~^^^~~~~~~~~~~~~#', // 32
+  '#~~~^^^~~~~~~~~~~#', // 33
+  '#~~~~~^^^~~~~~~~~#', // 34
+  '#~~~~~~~^^^~~~~~~#', // 35
+  '#~~~~~~~~~^^^~~~~#', // 36
+  '#~~~~~~~~~~~^^^~~#', // 37
+  '#~~~~~~~~~^^^~~~~#', // 38
+  '#~~~~~~~^^^~~~~~~#', // 39
+  '#~~~~~^^^~~~~~~~~#', // 40
+  '#~~~^^^~~~~~~~~~~#', // 41
+  '#~^^^~~~~~~~~~~~~#', // 42
+  '##DD##############', // 43
+  '#................#', // 44
+  '#.@............@.#', // 45
+  '#..=..........=..#', // 46
+  '#...p.......p....#', // 47
+  '#................#', // 48
+  '#................#', // 49
+  '#................#', // 50
+  '#.....p.R.p......#', // 51
+  '#................#', // 52
+  '#.......@........#', // 53
+  '#................#', // 54
+  '#...p.......p....#', // 55
+  '#.......p........#', // 56
+  '#..=..........=..#', // 57
+  '#................#', // 58
+  '############SS####', // 59
+  '#...........SSB..#', // 60
+  '#..........SS....#', // 61
+  '#...=.....SS.....#', // 62
+  '#........SS....@.#', // 63
+  '#.......SS.......#', // 64
+  '#......SS........#', // 65
+  '#.....SS.......=.#', // 66
+  '#.@..SS..........#', // 67
+  '#...SS...........#', // 68
+  '#..SS..........=.#', // 69
+  '#.SS.............#', // 70
+  '##SS##############', // 71
+  '#................#', // 72
+  '#................#', // 73
+  '#....@...@...@...#', // 74
+  '#...=........=...#', // 75
+  '#..........p.....#', // 76
+  '#................#', // 77
+  '#......p.........#', // 78
+  '#.......=........#', // 79
+  '#....@...@...@...#', // 80
+  '#................#', // 81
+  '#................#', // 82
+  '##############DDD#', // 83
+  '#................#', // 84
+  '#................#', // 85
+  '#...@...@...@....#', // 86
+  '#................#', // 87
+  '#.....=....=.....#', // 88
+  '#................#', // 89
+  '#.......=........#', // 90
+  '#................#', // 91
+  '#...@...@...@....#', // 92
+  '#................#', // 93
+  '#................#', // 94
+  '########DD########', // 95
+  '#.=............=.#', // 96
+  '#.......M........#', // 97
+  '#................#', // 98
+  '######Y>>>>Y######', // 99
+];
+
 // Sméagol's scripted guide-path waypoints (passive mode). He BFSes from one
 // waypoint to the next, advancing the index when reached. Anchors are kept
 // hazard-free by buildDeadMarshLayout so the BFS always has clean targets.
@@ -1471,9 +1788,76 @@ const LEVELS = [
     hasGollum: false,
     wadeSpeedMul: 0.7,
   },
-  { name: 'Cirith Ungol',      subtitle: 'Level 8',  blurb: '(coming soon)', enemyType: 'orc', enemyCount: 6, enemySpeed: 1.8, lembasCount: 9,  gollumSpeed: 1.8, hasGollum: true },
-  { name: "Shelob's Lair",     subtitle: 'Level 9',  blurb: '(coming soon)', enemyType: 'orc', enemyCount: 6, enemySpeed: 1.8, lembasCount: 9,  gollumSpeed: 1.8, hasGollum: true },
-  { name: 'The Tower',         subtitle: 'Level 10', blurb: '(coming soon)', enemyType: 'orc', enemyCount: 6, enemySpeed: 1.8, lembasCount: 10, gollumSpeed: 1.9, hasGollum: true },
+  {
+    name: 'Cirith Ungol',
+    subtitle: 'Level 8 — The Stairs',
+    blurb: "Up the endless stairs behind Gollum. No walls, no railings, no orcs — the danger is the stairs themselves. Cracked stones collapse after a step. Side spurs hide lembas. Reach the tunnel mouth with Sam alive.",
+    winCondition: "Climb to the tunnel mouth at the top.\nCracked stones collapse 0.9 s after you step on them — keep moving.\nStep off the stair into the void and you fall.\nSide spurs hide lembas (extra points) — worth the risk?",
+    maze: MAZE_CIRITH_UNGOL,
+    theme: 'cirith',
+    mode: 'cirith',
+    cols: 18,
+    rows: 110,
+    viewportCols: 18,
+    viewportRows: 22,
+    spawnTile:       { x: 7,  y: 108 },
+    samSpawnTile:    { x: 8,  y: 108 },
+    gollumSpawnTile: { x: 9,  y: 108 },
+    goalTile:        { x: 8,  y: 2  },
+    // Crumble mechanic — timing and visual telegraph.
+    crumbleTimerMs: 900,            // step → collapse delay
+    crumbleShakeStartMs: 300,       // shake/redden kicks in after this much of the timer
+    // Sam follower — strict refuse-to-step-on-void BFS (see L8.md).
+    samTetherSlack: 2,
+    samRescueWindowMs: 1000,        // "SAM!" rescue beat if a crumble drops him
+    // Gollum scripted walker — disappears into the tunnel near the top so the
+    // final winding rows offer no telegraph.
+    gollumLeadTiles: 6,
+    gollumVanishRow: 12,
+    enemyType: null,                // no enemies in L8
+    hasGollum: true,
+  },
+  {
+    name: "Shelob's Lair",
+    subtitle: 'Level 9 — Frodo',
+    blurb: "Alone in a pitch-dark labyrinth. You see only 3 tiles around you. Webs slow you and trap you if you stop — and trapped hobbits summon spiders. Gollum lurks in two ambush zones. Mid-lair, the great corridor rumbles: hide in an alcove before Shelob's body sweeps through. Find the Phial of Galadriel and invoke it with SPACE for a brilliant flash of light. Make your way through the maze to the daylight slit at the top-right.",
+    winCondition: "Reach the daylight slit at the top-right of the lair.\nVision radius is 3 tiles — torches give +2 for 10 s, the Phial gives permanent +3.\nWebs slow you to 25% speed; standing still on one for 1 s traps you and summons 2 spiders.\nSmall spiders telegraph from the ceiling for 1 s — get your light on the tile or move.\nGollum ambushes you in two zones. Wrestle-mash any key to break free (but spiders drop while you struggle).\nIn the great corridor, listen for the rumble and duck into a hide-pocket (h). Touching Shelob = death.\nFind the Phial of Galadriel (P) and press SPACE to invoke it: spiders flee, Shelob recoils, and you carry its light from then on.",
+    maze: MAZE_SHELOBS_LAIR,
+    theme: 'shelob',
+    mode: 'shelob',
+    cols: 60,
+    rows: 40,
+    viewportCols: 24,
+    viewportRows: 22,
+    spawnTile:        { x:  2, y:  5 },
+    gollumSpawnTile:  { x: 12, y:  9 },   // Gollum zone A (the in-chamber spawn)
+    gollumZoneBTile:  { x: 52, y: 15 },   // Gollum zone B (east-side chamber spawn)
+    goalTile:         { x: 58, y:  5 },
+    shelobCorridorRow: 20,                  // row Shelob's body sweeps along
+    shelobCorridorColRange: [12, 50],       // inclusive col range of corridor cells
+    visibilityRadius: 3,                    // default fog-of-war radius (Phial / torches expand)
+    enemyType: null,                        // no orcs in L9
+    hasGollum: true,
+  },
+  {
+    name: 'The Tower',
+    subtitle: 'Level 10 — Cirith Ungol',
+    blurb: "You are SAM. The garrison of Cirith Ungol is tearing itself apart over Frodo's mithril shirt — orcs and Uruk-hai butcher each other on every landing. Sam can't fight. Climb the tower by reading the bloodbath: slip past the pairs locked in combat, never get caught alone in the open, and grab the Ring to vanish when there's no other way through. Reach Frodo's cell at the summit.",
+    winCondition: "Climb to Frodo's cell (C) at the summit.\nYou have no attacks — survive by dodging and hiding.\nA lone enemy that catches you in the open kills you; so does brushing a dueling pair, a parapet fall, or a hazard.\nDuels between orcs and Uruks ignore you — use them as cover, but never walk through them.\nGrab a Ring power-up (R) for a few seconds of invisibility. Collect lembas (@) for bonus points.",
+    maze: MAZE_TOWER,
+    theme: 'tower',
+    mode: 'tower',
+    cols: 18,
+    rows: 100,
+    viewportCols: 18,
+    viewportRows: 22,
+    samSpawnTile: { x: 8, y: 97 },     // Sam spawns at the under-gate (bottom)
+    goalTile:     { x: 8, y: 2  },     // Frodo's cell at the summit (ascent goal)
+    gateTile:     { x: 8, y: 99 },     // under-gate descent goal (used after the rescue)
+    ringInvisibilityMs: 5000,          // ~5 s invisibility per Ring power-up
+    enemyType: null,                   // marchers/duels arrive in the spawn-schedule pass
+    hasGollum: false,
+  },
   { name: 'Mordor',            subtitle: 'Level 11', blurb: '(coming soon)', enemyType: 'orc', enemyCount: 7, enemySpeed: 1.9, lembasCount: 10, gollumSpeed: 1.9, hasGollum: true },
   { name: 'Mount Doom',        subtitle: 'Level 12', blurb: '(coming soon)', enemyType: 'orc', enemyCount: 7, enemySpeed: 2.0, lembasCount: 11, gollumSpeed: 2.0, hasGollum: true },
 ];
@@ -2639,6 +3023,36 @@ class Gollum extends Entity {
   }
 }
 
+// L9 Shelob's Lair — small spider. Rappels from the ceiling: 1 s telegraph
+// during which a light source on the tile causes a retract; after telegraph
+// it lands and BFS-chases Frodo for 5 s before retreating up its silk thread.
+// Symmetric contact kill. Rendered manually (no sprite asset) — black body
+// + eight legs scaled small enough to read as a creepie-crawly.
+class Spider extends Entity {
+  constructor(tx, ty) {
+    // SPEED_FRODO * 0.4 — "moves very slowly" per L9 design / user note.
+    super(tx, ty, SPEED_FRODO * 0.4, null);
+    this.state = 'telegraph';
+    this.spawnMs = performance.now();
+    this.telegraphEndMs = this.spawnMs + 1000;
+    this.despawnMs = 0;
+    this.retreating = false;   // visible skitter-up-the-thread once chase ends
+    // Once a spider crosses into Frodo's lit ring it only pursues ~4 more tiles
+    // before giving up — so a spider must be RUN from, not an instant kill.
+    this.engaged = false;        // has it entered Frodo's light yet?
+    this.lightTilesLeft = 0;     // tiles of pursuit remaining once engaged
+    this.lastCountedTile = null; // tile key used to count one decrement per move
+  }
+
+  ai(maze) {
+    if (this.state !== 'chasing') return;
+    if (!this.atCenter()) return;
+    if (this.tx === this.lastDecisionTile.x && this.ty === this.lastDecisionTile.y) return;
+    const next = bfsNextStep(maze, this.tx, this.ty, game.player.tx, game.player.ty);
+    if (next) this.nextDir = { x: next.x - this.tx, y: next.y - this.ty };
+  }
+}
+
 // L4 marsh — Sméagol/Gollum hybrid NPC. In passive 'smeagol' mode he walks
 // the scripted guide path (BFS to the next waypoint). In hostile 'gollum' mode
 // he BFS-chases Frodo. Both modes avoid currently-deadly hazards via the
@@ -3092,6 +3506,55 @@ function mistThickActive(simMs) {
 
 // BFS returns the next tile to move to from (sx,sy) toward (gx,gy), or null.
 // `blocked(x, y)` is an optional predicate that excludes additional tiles.
+// L9 audio — lightweight on-demand Web Audio for the lair's "skitter" and
+// "hiss" beats. AudioContext is created lazily on first use (browsers
+// disallow autoplay before user gesture; the first keydown counts). All other
+// levels are silent; this is intentionally minimal.
+let _l9AudioCtx = null;
+function l9AudioCtx() {
+  if (_l9AudioCtx) return _l9AudioCtx;
+  try { _l9AudioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+  catch (e) { _l9AudioCtx = null; }
+  return _l9AudioCtx;
+}
+function l9PlaySkitter(durMs = 700) {
+  const c = l9AudioCtx();
+  if (!c) return;
+  const bufLen = Math.max(1, Math.floor(c.sampleRate * (durMs / 1000)));
+  const buf = c.createBuffer(1, bufLen, c.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < bufLen; i++) data[i] = (Math.random() * 2 - 1) * 0.35;
+  const src = c.createBufferSource(); src.buffer = buf;
+  const filter = c.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(2600, c.currentTime);
+  filter.frequency.exponentialRampToValueAtTime(700, c.currentTime + durMs / 1000);
+  filter.Q.value = 7;
+  const gain = c.createGain();
+  gain.gain.setValueAtTime(0.55, c.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + durMs / 1000);
+  src.connect(filter).connect(gain).connect(c.destination);
+  src.start(); src.stop(c.currentTime + durMs / 1000 + 0.02);
+}
+function l9PlayHiss(durMs = 500) {
+  const c = l9AudioCtx();
+  if (!c) return;
+  const bufLen = Math.max(1, Math.floor(c.sampleRate * (durMs / 1000)));
+  const buf = c.createBuffer(1, bufLen, c.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < bufLen; i++) data[i] = (Math.random() * 2 - 1) * 0.4;
+  const src = c.createBufferSource(); src.buffer = buf;
+  const filter = c.createBiquadFilter();
+  filter.type = 'highpass';
+  filter.frequency.value = 3500;
+  filter.Q.value = 1.2;
+  const gain = c.createGain();
+  gain.gain.setValueAtTime(0.45, c.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + durMs / 1000);
+  src.connect(filter).connect(gain).connect(c.destination);
+  src.start(); src.stop(c.currentTime + durMs / 1000 + 0.02);
+}
+
 function bfsNextStep(maze, sx, sy, gx, gy, blocked) {
   if (sx === gx && sy === gy) return null;
   const visited = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
@@ -3129,6 +3592,8 @@ function bfsNextStep(maze, sx, sy, gx, gy, blocked) {
 // start tile so disconnected pockets become walls.
 function parseFixedMaze(layout, opts = {}) {
   const carveSpawnRoom = opts.carveSpawnRoom !== false;
+  const shelobMode = !!opts.shelobMode;
+  const towerMode = !!opts.towerMode;
   const startX = opts.connectFrom?.x ?? Math.floor(COLS / 2);
   const startY = opts.connectFrom?.y ?? Math.floor(ROWS / 2);
 
@@ -3167,6 +3632,55 @@ function parseFixedMaze(layout, opts = {}) {
   const marbleHouseTiles = new Set();
   // L7 — torches ('t'): impassable, flame render on top.
   const torchTiles = new Set();
+  // L8 Cirith Ungol tile sets. crumbleTiles: walkable stones that collapse
+  // 0.9 s after a unit steps on them (per-tile timer state lives in game).
+  // lembasTiles: walkable pickup tiles, value defaults from char ('@'=250,
+  // '$'=500). Stored as a Map of "x,y" -> value so the pickup loop is O(1).
+  const crumbleTiles = new Set();
+  const lembasTiles = new Map();
+  // L8 — Watchers of Cirith Ungol ('Y'): impassable statue walls flanking
+  // the gate, rendered as ugly tongue-out silhouettes.
+  const watcherTiles = new Set();
+  // L10 The Tower tile sets — populated only when opts.towerMode is true.
+  //   towerDoorTiles: '[' / ']' faction spawn doors (impassable wall feature)
+  //   towerDoorwayTiles: 'D' archway openings between rooms (walkable, 1-3 wide)
+  //   towerFurnitureTiles: '=' furniture / impassable objects (wall; in-room blockages)
+  //   towerSlitTiles: '*' arrow-slits / murder-holes (impassable wall feature)
+  //   towerPillarTiles: 'p' hide-pockets (walkable; drop hunter aggro)
+  //   towerParapetTiles: '^' open-edge switchback stair over the void (walkable, drop-adjacent)
+  //   towerStairTiles: 'S' stair lanes (walkable; enemy stair-fall lanes)
+  //   towerBarrelChuteTiles: 'B' chute tops (walkable; roll barrels down a stair)
+  //   towerRingTiles: 'R' Ring power-ups (walkable; ~5 s invisibility on pickup)
+  //   towerGateTile: '>' under-gate descent goal (walkable; used on the descent)
+  const towerDoorTiles = new Set();
+  const towerDoorwayTiles = new Set();
+  const towerFurnitureTiles = new Set();
+  const towerSlitTiles = new Set();
+  const towerPillarTiles = new Set();
+  const towerParapetTiles = new Set();
+  const towerStairTiles = new Set();
+  const towerBarrelChuteTiles = new Set();
+  const towerRingTiles = new Set();
+  let towerGateTile = null;
+  // L9 Shelob's Lair tile sets — populated only when opts.shelobMode is true
+  // so the chars 'w', 't', and 'G' (which collide with L7 wade water + L7
+  // torch walls + L5 gate iron) don't double-register. Per L9.md v2:
+  //   'w' web (walkable, slow + lock + spider summon on stuck)
+  //   'e' egg sac (impassable, breakable, +adjacent spider drops)
+  //   't' torch pickup (walkable, +2 radius for 10 s)
+  //   'P' Phial of Galadriel (walkable, one-shot pickup arms SPACE invoke)
+  //   'h' hide pocket (walkable, safe from Shelob corridor sweep)
+  //   'S' Shelob corridor tag (walkable floor; tagged for sweep logic)
+  //   'g' Gollum zone A marker (walkable; first ambush spawn)
+  //   'G' Gollum zone B marker (walkable; second ambush spawn)
+  const webTiles = new Set();
+  const eggSacTiles = new Set();
+  const torchPickupTiles = new Set();
+  const shelobAnchorTiles = new Set();    // 'S'-tagged corridor cells (renders as floor)
+  const hidePocketTiles = new Set();      // 'h' cells — safe from sweep
+  let phialTile = null;
+  let gollumSpawn = null;                 // 'g' zone A marker
+  let gollumZoneBTile = null;             // 'G' zone B marker
   let forestRingTile = null;
   let frodoSpawn = null;
   let samSpawn = null;
@@ -3186,13 +3700,48 @@ function parseFixedMaze(layout, opts = {}) {
   const isForestWalkable = (c) => c === 'c' || c === 'R';
   // L7 Osgiliath walkable. 'w' = shallow wade (walkable, slow).
   const isOsgiliathWalkable = (c) => c === 'w';
+  // L8 Cirith Ungol walkable. 'C' = crumble (timed), '@' = lembas (+250),
+  // '$' = lembas (+500, hard-spur reward).
+  const isCirithWalkable = (c) => c === 'C' || c === '@' || c === '$';
+  // L9 Shelob walkable chars. Only consulted in shelobMode so the same
+  // chars retain their L7/L5 semantics in other level modes.
+  const isShelobWalkable = (c) =>
+    shelobMode && (c === 'w' || c === 't' || c === 'P' || c === 'S' ||
+                   c === 'g' || c === 'h' || c === 'G' || c === 'e');
   for (let y = 0; y < ROWS && y < layout.length; y++) {
     const row = layout[y];
     for (let x = 0; x < COLS && x < row.length; x++) {
       const c = row[x];
+      // L10 The Tower — isolated tile handling so the tower's reused chars
+      // (B, M, R, > …) don't collide with their L3-L9 meanings. Everything for
+      // this mode is resolved here, then we skip the shared branches below.
+      if (towerMode) {
+        const k = `${x},${y}`;
+        if (c === '#') { m[y][x] = 1; }
+        else if (c === '=') { m[y][x] = 1; towerFurnitureTiles.add(k); }   // impassable furniture
+        else if (c === '[' || c === ']') { m[y][x] = 1; towerDoorTiles.add(k); }
+        else if (c === '*') { m[y][x] = 1; towerSlitTiles.add(k); }
+        else if (c === 'Y') { m[y][x] = 1; watcherTiles.add(k); }
+        else {
+          m[y][x] = 0;
+          if (c === '~') chasmTiles.add(k);
+          else if (c === 'S') towerStairTiles.add(k);
+          else if (c === 'D') towerDoorwayTiles.add(k);    // archway opening between rooms
+          else if (c === 'p') towerPillarTiles.add(k);
+          else if (c === '^') towerParapetTiles.add(k);
+          else if (c === 'B') towerBarrelChuteTiles.add(k);
+          else if (c === 'R') towerRingTiles.add(k);
+          else if (c === '@') lembasTiles.set(k, 250);
+          else if (c === 'C') goalTiles.add(k);            // ascent goal — Frodo's cell
+          else if (c === '>') towerGateTile = { x, y };    // descent goal — under-gate
+          else if (c === 'M') samSpawn = { x, y };
+        }
+        continue;
+      }
       if (c === '.' || c === '~' || c === 'B' || c === 'W' ||
           isMarshWalkable(c) || isGateWalkable(c) || isForestWalkable(c) ||
-          isOsgiliathWalkable(c)) {
+          (!shelobMode && isOsgiliathWalkable(c)) || isCirithWalkable(c) ||
+          isShelobWalkable(c)) {
         m[y][x] = 0;
         if (c === '~') chasmTiles.add(`${x},${y}`);
         else if (c === 'B') bridgeTiles.add(`${x},${y}`);
@@ -3212,7 +3761,24 @@ function parseFixedMaze(layout, opts = {}) {
         else if (c === 'm') { smeagolSpawn = { x, y }; hillSpeed.set(`${x},${y}`, 0.5); }
         else if (c === 'c') forestBushTiles.add(`${x},${y}`);
         else if (c === 'R') forestRingTile = { x, y };
-        else if (c === 'w') wadeTiles.add(`${x},${y}`);
+        else if (c === 'w' && !shelobMode) wadeTiles.add(`${x},${y}`);
+        else if (c === 'w' && shelobMode)  webTiles.add(`${x},${y}`);
+        else if (c === 't' && shelobMode)  torchPickupTiles.add(`${x},${y}`);
+        else if (c === 'P' && shelobMode)  phialTile = { x, y };
+        else if (c === 'S' && shelobMode) {
+          // Shelob's corridor tiles double as web tiles — the entire central
+          // pathway is silked under her body. Sweep logic still uses the
+          // anchor set; movement uses webTiles. (L9.md §2.4 + corridor.)
+          shelobAnchorTiles.add(`${x},${y}`);
+          webTiles.add(`${x},${y}`);
+        }
+        else if (c === 'g' && shelobMode)  gollumSpawn = { x, y };
+        else if (c === 'h' && shelobMode)  hidePocketTiles.add(`${x},${y}`);
+        else if (c === 'G' && shelobMode)  gollumZoneBTile = { x, y };
+        else if (c === 'e' && shelobMode)  eggSacTiles.add(`${x},${y}`);
+        else if (c === 'C') crumbleTiles.add(`${x},${y}`);
+        else if (c === '@') lembasTiles.set(`${x},${y}`, 250);
+        else if (c === '$') lembasTiles.set(`${x},${y}`, 500);
       } else {
         m[y][x] = 1;
         if (c === 'O') treeTiles.add(`${x},${y}`);
@@ -3222,7 +3788,8 @@ function parseFixedMaze(layout, opts = {}) {
         else if (c === 'o') openingTiles.add(`${x},${y}`);
         else if (c === 'X') impassableHillTiles.add(`${x},${y}`);
         else if (c === 'M') marbleHouseTiles.add(`${x},${y}`);
-        else if (c === 't') torchTiles.add(`${x},${y}`);
+        else if (c === 't' && !shelobMode) torchTiles.add(`${x},${y}`);
+        else if (c === 'Y') watcherTiles.add(`${x},${y}`);
       }
     }
   }
@@ -3274,6 +3841,21 @@ function parseFixedMaze(layout, opts = {}) {
         openingTiles.delete(k);
         forestBushTiles.delete(k);
         wadeTiles.delete(k);
+        crumbleTiles.delete(k);
+        lembasTiles.delete(k);
+        towerDoorwayTiles.delete(k);
+        towerPillarTiles.delete(k);
+        towerParapetTiles.delete(k);
+        towerStairTiles.delete(k);
+        towerBarrelChuteTiles.delete(k);
+        towerRingTiles.delete(k);
+        webTiles.delete(k);
+        torchPickupTiles.delete(k);
+        shelobAnchorTiles.delete(k);
+        hidePocketTiles.delete(k);
+        if (phialTile && phialTile.x === x && phialTile.y === y) phialTile = null;
+        if (gollumSpawn && gollumSpawn.x === x && gollumSpawn.y === y) gollumSpawn = null;
+        if (gollumZoneBTile && gollumZoneBTile.x === x && gollumZoneBTile.y === y) gollumZoneBTile = null;
       }
     }
   }
@@ -3286,6 +3868,12 @@ function parseFixedMaze(layout, opts = {}) {
     hillSpeed, impassableHillTiles, lookoutTiles, gateIronTiles, openingTiles,
     forestBushTiles, forestRingTile,
     wadeTiles, marbleHouseTiles, torchTiles,
+    crumbleTiles, lembasTiles, watcherTiles,
+    towerDoorTiles, towerDoorwayTiles, towerFurnitureTiles, towerSlitTiles,
+    towerPillarTiles, towerParapetTiles,
+    towerStairTiles, towerBarrelChuteTiles, towerRingTiles, towerGateTile,
+    webTiles, eggSacTiles, torchPickupTiles, shelobAnchorTiles, hidePocketTiles,
+    phialTile, gollumSpawn, gollumZoneBTile,
     frodoSpawn, samSpawn, smeagolSpawn,
   };
 }
@@ -3479,6 +4067,12 @@ function startLevel() {
     startForestLevel(level);
   } else if (game.mode === 'osgiliath') {
     startOsgiliathLevel(level);
+  } else if (game.mode === 'cirith') {
+    startCirithUngolLevel(level);
+  } else if (game.mode === 'shelob') {
+    startShelobLevel(level);
+  } else if (game.mode === 'tower') {
+    startTowerLevel(level);
   } else {
     startClassicLevel(level);
   }
@@ -4362,8 +4956,11 @@ function startOsgiliathLevel(level) {
   };
   // Tag which rangers keep ahead of Faramir vs. trailing behind.
   // Odd-indexed rangers (1,3,5) roam forward; even-indexed (2,4,6) trail.
+  // Rangers move at 2× Faramir's speed so they can dart out and rejoin
+  // without falling behind the formation's hard 5-tile leash.
   for (let i = 1; i < game.osgFormation.units.length; i++) {
     game.osgFormation.units[i].wanderFront = (i % 2 === 1);
+    game.osgFormation.units[i].speed = level.formationSpeed * 2;
   }
 
   // Orc tide + sweep state.
@@ -4410,6 +5007,448 @@ function startOsgiliathLevel(level) {
     const t = nearestOpenTile(game.maze, ox, oy);
     game.orcs.push(new Orc(t.x, t.y, orcSpeed, (() => { const r = Math.random(); return r < 0.35 ? SPRITES.orc : r < 0.65 ? SPRITES.orcLight : SPRITES.orcDark; })()));
   }
+}
+
+// L8 Cirith Ungol — pure precision platformer. v0 scaffold: load the 18×90
+// vertical map, spawn Frodo/Sam/Gollum, expose crumble + lembas tile sets
+// for the per-tick logic that lands in the next pass. No enemies. Stepping
+// onto a void tile (~) is fatal via the existing chasm semantics.
+function startCirithUngolLevel(level) {
+  const gen = parseFixedMaze(level.maze, {
+    carveSpawnRoom: false,
+    connectFrom: level.spawnTile,
+  });
+  game.maze = gen.maze;
+  game.chasmTiles = gen.chasmTiles;        // void on both sides — fatal on entry
+  game.goalTiles = gen.goalTiles;          // tunnel mouth at top
+  game.cirithCrumbleTiles = gen.crumbleTiles;
+  game.cirithCrumbleState = new Map();     // "x,y" -> { steppedMs, collapsed }
+  game.cirithLembas = new Map(gen.lembasTiles); // "x,y" -> value (mutated on pickup)
+  game.cirithLembasGrabbed = 0;
+  game.cirithWatcherTiles = gen.watcherTiles;   // tongue-out statues at the gate
+  game.roomCenter = null;
+  game.doorTile = null;
+  game.orcs = [];
+  game.haradrim = [];
+  game.pellets = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+  game.pelletsRemaining = 0;
+
+  const fs = gen.frodoSpawn || level.spawnTile;
+  game.player = new Entity(fs.x, fs.y, SPEED_FRODO, SPRITES.frodo);
+
+  const ss = gen.samSpawn || level.samSpawnTile;
+  game.sam = new Sam(ss.x, ss.y, SPEED_FRODO);
+  // Seed Sam's trail with Frodo's spawn so his BFS-trail follower has a
+  // valid anchor on tick 1 (otherwise samTrailIdx stays at 0 with no entries).
+  game.frodoTrail = [{ x: fs.x, y: fs.y }];
+  game.samTrailIdx = 0;
+
+  // Gollum — spawn marker 'm' in the map repurposed for him here (no Sméagol
+  // in this level). For the scaffold he stands still; the scripted lead-ahead
+  // walker + vanish-into-tunnel behavior lands in the mechanic pass. Use the
+  // Gollum class (which has a .ai method the per-tick loop expects) but
+  // null-out the AI for now so he doesn't BFS-chase the player.
+  const gs = gen.smeagolSpawn || level.gollumSpawnTile;
+  game.gollum = new Gollum(gs.x, gs.y, SPEED_FRODO * 0.6, SPRITES.gollum);
+  game.gollum.ai = () => {};
+  game.gollumVanished = false;
+}
+
+// L10 The Tower — scaffold for the 18×100 vertical map (the map-build pass).
+// Parses the tower tile types (stairs, pillars, parapet edges, void, faction
+// doors, arrow-slits, barrel chutes, Ring power-ups, lembas, Watchers), and
+// spawns SAM (the role reversal) at the under-gate. Void + parapet drops are
+// fatal via the existing chasm semantics; Frodo's cell at the summit is the
+// ascent goal. The faction-collision system (marchers, duels, hunters), the
+// hazard cadences, the Ring invisibility effect, and the Frodo-follower descent
+// all land in later mechanic passes — see L10.md's build checklist.
+function startTowerLevel(level) {
+  const ss = level.samSpawnTile;
+  const gen = parseFixedMaze(level.maze, {
+    carveSpawnRoom: false,
+    towerMode: true,
+    connectFrom: ss,
+  });
+  game.maze = gen.maze;
+  game.chasmTiles = gen.chasmTiles;          // ~ void + the open side of parapets — fatal
+  game.goalTiles = gen.goalTiles;            // Frodo's cell (C) — ascent goal
+  game.towerGateTile = gen.towerGateTile;    // under-gate (>) — descent goal (later pass)
+  game.towerDoorTiles = gen.towerDoorTiles;
+  game.towerDoorwayTiles = gen.towerDoorwayTiles;    // archway openings between rooms
+  game.towerFurnitureTiles = gen.towerFurnitureTiles; // impassable in-room objects
+  game.towerSlitTiles = gen.towerSlitTiles;
+  game.towerPillarTiles = gen.towerPillarTiles;
+  game.towerParapetTiles = gen.towerParapetTiles;
+  game.towerStairTiles = gen.towerStairTiles;
+  game.towerBarrelChuteTiles = gen.towerBarrelChuteTiles;
+  game.towerRings = new Set(gen.towerRingTiles);     // mutated as Sam grabs them
+  game.towerLembas = new Map(gen.lembasTiles);       // "x,y" -> points (mutated on pickup)
+  game.towerLembasGrabbed = 0;
+  game.cirithWatcherTiles = gen.watcherTiles;        // reuse the L8 Watcher render at the gate
+  game.towerInvisibleUntil = 0;                      // ms timestamp; > now means Ring is active
+  game.roomCenter = null;
+  game.doorTile = null;
+  game.orcs = [];
+  game.haradrim = [];
+  game.pellets = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+  game.pelletsRemaining = 0;                         // no pellets; win is the goal tile
+
+  // Faction-collision system (the level-defining mechanic). Doors in the side
+  // walls disgorge Morgul orcs and tower Uruk-hai in a near-steady stream; they
+  // roam the whole tower seeking foes, lock into duels, and ONE wins and bursts
+  // on to the next foe (the loser dies). Deterministic spawns/speeds/outcomes.
+  game.towerStartMs = performance.now();
+  game.towerSpawnSeq = 0;
+  game.towerMarchers = [];
+  game.towerDoors = buildTowerDoors(game.towerStartMs);
+
+  // The player IS Sam this level. Reuse the standard player entity slot (so the
+  // existing input/movement/render path drives him) with Sam's sprite. No
+  // tethered follower during the ascent; Frodo joins on the descent (later pass).
+  game.player = new Entity(ss.x, ss.y, SPEED_FRODO, SPRITES.sam);
+  game.sam = null;
+  game.gollum = null;
+  game.gollumVanished = false;
+  game.frodoTrail = [{ x: ss.x, y: ss.y }];
+  game.samTrailIdx = 0;
+}
+
+// ---- L10 faction-collision system (a chaotic, self-destructing garrison) ----
+// Orcs and Uruk-hai pour from doors in the side walls in a near-steady stream,
+// roam the WHOLE combat region (rows 8-94 — they path between rooms via the
+// doorways/stairs/parapet), and duke it out. A duel resolves with ONE winner who
+// then BURSTS toward its next foe. Movement is smooth (continuous pixel glide
+// along a BFS path), and it's all deterministic (seeded, no RNG) so a run is
+// learnable. Sam's under-gate (rows >=95) and Frodo's cell (rows <=7) stay
+// marcher-free, so the start and the goal are safe.
+const TOWER_DUEL_MS = 1100;        // how long a duel-lock freezes the pair
+const TOWER_FADE_MS = 380;         // loser's death fade
+const TOWER_BASE_SPD = 0.85;       // marcher glide speed (px per tick) — calm roam (halved)
+const TOWER_BURST_SPD = 1.7;       // post-duel charge speed (also halved)
+const TOWER_BURST_MS = 800;        // how long the winner's burst lasts
+const TOWER_TOP = 8, TOWER_BOT = 94;  // marchable row band (excludes cell + under-gate)
+const TOWER_MAX_MARCHERS = 46;     // global swarm cap — bounds the churning melee
+const TOWER_TELEGRAPH_MS = 800;    // door rumble/glow lead before an enemy emerges (~0.8 s)
+const TOWER_DOOR_OPEN_MS = 600;    // how long a door stays slid-open after disgorging a fighter
+// Patrol anchors (room centres) a foe-less marcher cycles through so it NEVER
+// stalls — with no enemy in sight it keeps roaming the tower hunting for one.
+const TOWER_PATROL = [[8, 89], [8, 77], [8, 65], [8, 51], [9, 25], [8, 13]];
+
+// Step 4 — break-off-to-hunt. A marcher that finds Sam (he strays inside its
+// aggro radius) BEFORE it has paired into a duel peels off and BFS-chases him
+// (a red '!' pops over its head). The lone-hunter threat. Escapes, all
+// deterministic: go invisible with the Ring, duck into a pillar hide-pocket
+// (`p` — L9 `h` semantics), or simply outrun it past the leash radius. Aggro
+// radius is the core difficulty knob (per-floor tuning is a later pass; one
+// global value for now). Hunt speed sits below Sam's 2.0 px/tick so a clean
+// straight-line flee always works — cornering yourself is what gets you caught.
+const TOWER_AGGRO_TILES = 2.6;     // notice radius (tiles): stray inside → hunted
+const TOWER_LEASH_TILES = 8;       // give-up radius: outrun a hunter this far → it reverts to roaming
+const TOWER_HUNT_SPD = 1.55;       // BFS-chase glide speed (px/tick) — faster than roam, slower than Sam
+const TOWER_HUNT_REPATH_MS = 120;  // how often a hunter recomputes its BFS path to Sam
+
+// Door layout — many doors at varied edge rows, factions MIXED on both sides so
+// matchups are unpredictable. (No per-room caps now; marchers roam freely and a
+// single global cap bounds the swarm.)
+const TOWER_DOOR_DEFS = [
+  // F1 (84-94)
+  { side: 'L', row: 86, fac: 'orc' }, { side: 'R', row: 87, fac: 'uruk' },
+  { side: 'L', row: 92, fac: 'uruk' }, { side: 'R', row: 90, fac: 'orc' },
+  // F2 (72-82)
+  { side: 'L', row: 73, fac: 'uruk' }, { side: 'R', row: 74, fac: 'orc' },
+  { side: 'L', row: 79, fac: 'orc' }, { side: 'R', row: 81, fac: 'uruk' }, { side: 'L', row: 76, fac: 'orc' },
+  // F3 stair-fall (60-70)
+  { side: 'L', row: 62, fac: 'orc' }, { side: 'R', row: 69, fac: 'uruk' },
+  { side: 'R', row: 61, fac: 'orc' }, { side: 'L', row: 68, fac: 'uruk' },
+  // F4 pillar courtyard (44-58)
+  { side: 'L', row: 45, fac: 'orc' }, { side: 'R', row: 46, fac: 'uruk' },
+  { side: 'L', row: 49, fac: 'uruk' }, { side: 'R', row: 53, fac: 'orc' },
+  { side: 'L', row: 57, fac: 'orc' }, { side: 'R', row: 54, fac: 'uruk' }, { side: 'L', row: 51, fac: 'uruk' },
+  // F6 arrow gallery (20-30)
+  { side: 'L', row: 21, fac: 'orc' }, { side: 'R', row: 23, fac: 'uruk' },
+  { side: 'L', row: 29, fac: 'uruk' }, { side: 'R', row: 27, fac: 'orc' },
+  // spiral (8-18)
+  { side: 'L', row: 10, fac: 'uruk' }, { side: 'R', row: 17, fac: 'orc' },
+];
+
+// Fast deterministic integer hash → non-periodic-feeling spawn intervals.
+function towerHash(n) {
+  n = (n >>> 0);
+  n = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); n ^= n >>> 13;
+  n = Math.imul(n, 0xc2b2ae35); n ^= n >>> 16;
+  return n >>> 0;
+}
+
+function buildTowerDoors(startMs) {
+  return TOWER_DOOR_DEFS.map((dd, i) => {
+    const left = dd.side === 'L';
+    return {
+      id: i, side: dd.side, faction: dd.fac, row: dd.row,
+      x: left ? 0 : COLS - 1, entryX: left ? 1 : COLS - 2,
+      spawnSeq: 0,
+      spawnAt: startMs + 400 + (towerHash(i * 9173) % 1800),  // staggered, varied start
+      lastSpawnAt: -1e9,
+    };
+  });
+}
+
+// Is (x,y) a tile a marcher may occupy? Anywhere in the combat band on walkable
+// non-void floor; parapet '^' and stairs 'S' count (they bridge the floors).
+function towerMarchable(x, y) {
+  if (x < 1 || x > COLS - 2 || y < TOWER_TOP || y > TOWER_BOT) return false;
+  if (game.maze[y][x] === 1) return false;
+  if (game.chasmTiles && game.chasmTiles.has(`${x},${y}`)) return false;
+  return true;
+}
+const towerBlocked = (x, y) => !towerMarchable(x, y);
+
+function spawnTowerMarcher(door, now) {
+  const id = game.towerSpawnSeq++;
+  const strength = (towerHash(id * 2477) % 1000) + (door.faction === 'uruk' ? 80 : 0);  // Uruk canon edge
+  const spd = TOWER_BASE_SPD * (0.85 + (towerHash(id * 7 + 3) % 100) / 200);             // 0.85x..1.35x
+  game.towerMarchers.push({
+    id, faction: door.faction,
+    tx: door.entryX, ty: door.row,
+    px: door.entryX * TILE + TILE / 2, py: door.row * TILE + TILE / 2,
+    step: null, spd, burstUntil: 0,
+    state: 'march', duelUntil: 0, foe: null, strength, fadeUntil: 0,
+  });
+  door.lastSpawnAt = now;
+}
+
+// Decide a marcher's next path tile: BFS toward the nearest opposite-faction foe
+// anywhere in the tower; if none, drift toward the nearest enemy door (so lone
+// survivors converge and clash). Returns {x,y} or null.
+function towerNextStep(m) {
+  let gx, gy, found = false, best = 1e9;
+  for (const o of game.towerMarchers) {
+    if (o === m || o.faction === m.faction) continue;
+    if (o.state !== 'march' && o.state !== 'duel' && o.state !== 'hunt') continue;
+    const d = Math.abs(o.tx - m.tx) + Math.abs(o.ty - m.ty);
+    if (d < best) { best = d; gx = o.tx; gy = o.ty; found = true; }
+  }
+  if (!found) {
+    for (const d of game.towerDoors) {
+      if (d.faction === m.faction) continue;
+      const dd = Math.abs(d.entryX - m.tx) + Math.abs(d.row - m.ty);
+      if (dd < best) { best = dd; gx = d.entryX; gy = d.row; found = true; }
+    }
+    if (!found) { gx = 8; gy = 51; }
+  }
+  if (m.tx === gx && m.ty === gy) return null;
+  return bfsNextStep(game.maze, m.tx, m.ty, gx, gy, towerBlocked);
+}
+
+// Glide a marcher toward its current step-tile; on arrival snap + repath.
+function towerMoveMarcher(m, now) {
+  if (!m.step) { m.step = towerNextStep(m); if (!m.step) return; }
+  const cx = m.step.x * TILE + TILE / 2, cy = m.step.y * TILE + TILE / 2;
+  const dx = cx - m.px, dy = cy - m.py, dist = Math.hypot(dx, dy);
+  const spd = now < m.burstUntil ? TOWER_BURST_SPD : m.spd;
+  if (dist <= spd) { m.px = cx; m.py = cy; m.tx = m.step.x; m.ty = m.step.y; m.step = towerNextStep(m); }
+  else { m.px += dx / dist * spd; m.py += dy / dist * spd; }
+}
+
+// Glide a HUNTING marcher toward Sam, re-pathing a few times a second so it
+// tracks him around corners (L9-spider / Gollum BFS-chase style). Fixed speed,
+// deterministic; no RNG. Returns nothing — mutates the marcher in place.
+function towerHuntStep(m, now) {
+  const gx = game.player.tx, gy = game.player.ty;
+  if (!m.step || !m.repathAt || now >= m.repathAt) {
+    m.step = bfsNextStep(game.maze, m.tx, m.ty, gx, gy, towerBlocked);
+    m.repathAt = now + TOWER_HUNT_REPATH_MS;
+  }
+  if (!m.step) return;
+  const cx = m.step.x * TILE + TILE / 2, cy = m.step.y * TILE + TILE / 2;
+  const dx = cx - m.px, dy = cy - m.py, dist = Math.hypot(dx, dy);
+  if (dist <= TOWER_HUNT_SPD) {
+    m.px = cx; m.py = cy; m.tx = m.step.x; m.ty = m.step.y;
+    m.step = bfsNextStep(game.maze, m.tx, m.ty, gx, gy, towerBlocked);
+    m.repathAt = now + TOWER_HUNT_REPATH_MS;
+  } else { m.px += dx / dist * TOWER_HUNT_SPD; m.py += dy / dist * TOWER_HUNT_SPD; }
+}
+
+// Per-tick update: steady-stream spawns (global cap), Sam aggro (break off to
+// hunt / lose track), pixel-proximity duel locks, smooth roaming + BFS hunting,
+// duel resolution (winner bursts on to the next foe), and cleanup.
+function updateTowerMarchers(now) {
+  const doors = game.towerDoors, marchers = game.towerMarchers;
+  if (!doors) return;
+  let live = 0;
+  for (const m of marchers) if (m.state !== 'dying' && m.state !== 'gone') live++;
+
+  // 1. spawns — near-steady stream up to the global cap.
+  for (const d of doors) {
+    if (now < d.spawnAt) continue;
+    if (live < TOWER_MAX_MARCHERS && towerMarchable(d.entryX, d.row)) {
+      spawnTowerMarcher(d, now); live++; d.spawnSeq++;
+      d.spawnAt = now + 350 + (towerHash(d.id * 131 + d.spawnSeq * 97) % 1100);  // 0.35-1.45s, varied
+    } else {
+      d.spawnAt = now + 200 + (towerHash(d.id * 53 + d.spawnSeq * 17) % 260);    // capped → retry soon
+    }
+  }
+
+  // 2. aggro: a marcher (roaming OR already hunting) tracks Sam unless he is
+  //    hidden — invisible via the Ring, or ducked into a pillar hide-pocket.
+  //    A roamer that finds him within the aggro radius BREAKS OFF to hunt; a
+  //    hunter that loses him (hidden, or outrun past the leash) reverts to
+  //    roaming. The under-gate start + cell goal stay safe (Sam can't be
+  //    hunted there because no marcher is marchable in those bands anyway).
+  const samInvisible = now < (game.towerInvisibleUntil || 0);
+  const samHidden = samInvisible ||
+    (game.towerPillarTiles && game.towerPillarTiles.has(`${game.player.tx},${game.player.ty}`));
+  const sx = game.player.x, sy = game.player.y;
+  const aggro2 = (TOWER_AGGRO_TILES * TILE) ** 2;
+  const leash2 = (TOWER_LEASH_TILES * TILE) ** 2;
+  for (const m of marchers) {
+    if (m.state !== 'march' && m.state !== 'hunt') continue;
+    const d2 = (m.px - sx) ** 2 + (m.py - sy) ** 2;
+    if (m.state === 'march') {
+      if (!samHidden && d2 <= aggro2) {
+        m.state = 'hunt'; m.step = null; m.repathAt = 0; m.alertMs = now;  // '!' alert
+      }
+    } else {  // 'hunt'
+      if (samHidden || d2 > leash2) { m.state = 'march'; m.step = null; }
+    }
+  }
+
+  // 3. lock duels: opposite factions within ~a tile (pixels). A hunter is
+  //    still part of the brawl — if it bumps a foe mid-chase it locks into a
+  //    duel and forgets Sam (so a skilled player can lure a hunter into an
+  //    enemy to be rid of it).
+  for (let i = 0; i < marchers.length; i++) {
+    const a = marchers[i];
+    if (a.state !== 'march' && a.state !== 'hunt') continue;
+    for (let j = i + 1; j < marchers.length; j++) {
+      const b = marchers[j];
+      if ((b.state !== 'march' && b.state !== 'hunt') || b.faction === a.faction) continue;
+      const dx = a.px - b.px, dy = a.py - b.py;
+      if (dx * dx + dy * dy <= (TILE * 0.85) * (TILE * 0.85)) {
+        a.state = b.state = 'duel';
+        a.duelUntil = b.duelUntil = now + TOWER_DUEL_MS;
+        a.foe = b; b.foe = a; a.step = b.step = null;
+      }
+    }
+  }
+
+  // 4. roam / hunt / resolve.
+  for (const m of marchers) {
+    if (m.state === 'march') towerMoveMarcher(m, now);
+    else if (m.state === 'hunt') towerHuntStep(m, now);
+    else if (m.state === 'duel' && now >= m.duelUntil) {
+      const foe = m.foe;
+      if (foe && foe.state === 'duel') {           // resolve the pair exactly once
+        const winner = (m.strength >= foe.strength) ? m : foe;
+        const loser = (winner === m) ? foe : m;
+        loser.state = 'dying'; loser.fadeUntil = now + TOWER_FADE_MS; loser.foe = null;
+        winner.state = 'march'; winner.foe = null; winner.step = null;
+        winner.burstUntil = now + TOWER_BURST_MS;  // BURST toward the next enemy
+      }
+    }
+  }
+
+  // 5. cleanup.
+  for (let i = marchers.length - 1; i >= 0; i--) {
+    const m = marchers[i];
+    if (m.state === 'gone' || (m.state === 'dying' && now >= m.fadeUntil)) marchers.splice(i, 1);
+  }
+}
+
+// L9 Shelob's Lair — scaffold for the v2 60×40 maze. Parses the new tile
+// types (webs, egg sacs, torch pickups, Phial, hide pockets, corridor tag,
+// two Gollum zone markers), spawns Frodo at the top-left entrance, and
+// drops a stationary Gollum at the zone-A marker. Later passes will layer:
+// fog-of-war visibility, light pickups (Phial SPACE invoke), Sting threat
+// compass, web slow + lock + spider summon, egg-sac breakage, spider
+// rappels, Gollum episodic ambush AI, Shelob corridor sweep, and the final
+// burst at the goal approach. See L9.md for the full implementation order.
+function startShelobLevel(level) {
+  const gen = parseFixedMaze(level.maze, {
+    carveSpawnRoom: false,
+    shelobMode: true,
+    connectFrom: level.spawnTile,
+  });
+  game.maze = gen.maze;
+  game.goalTiles = gen.goalTiles;
+  game.shelobWebTiles = gen.webTiles;
+  game.shelobEggSacTiles = gen.eggSacTiles;
+  game.shelobLembas = new Map();          // "x,y" -> points; populated when an egg sac bursts
+  game.shelobTorchPickupTiles = gen.torchPickupTiles;
+  game.shelobAnchorTiles = gen.shelobAnchorTiles;        // 'S' corridor cells — render as floor
+  game.shelobHidePocketTiles = gen.hidePocketTiles;       // 'h' safe alcoves
+  game.shelobPhialTile = gen.phialTile;
+  game.shelobPhialCollected = false;
+  game.shelobPhialInvoked = false;
+  game.shelobPhialFlashUntil = 0;        // ms timestamp — white-flash invoke effect
+  game.shelobPhialInvokeMs = 0;          // ms timestamp — start of fading Eärendil text
+  game.shelobTorchUntil = 0;             // ms timestamp — when current torch burns out
+  game.shelobVisibilityRadius = level.visibilityRadius || 3;
+  // Web lock state — tracked here, not on the Entity, so the level can reset it cleanly.
+  game.shelobWebTile = null;             // {x,y} of the web tile Frodo is currently on (or null)
+  game.shelobWebStandSinceMs = 0;        // ms timestamp Frodo first entered shelobWebTile
+  game.shelobStuck = false;              // true while Frodo is locked in a web
+  game.shelobStuckCount = 0;             // struggle-mash counter; starts at 5, decrements per keypress
+  game.shelobConsecutiveWebs = 0;        // count of consecutive web-tile entries; each adds -25% speed (4 → 0 speed → forced STUCK)
+  game.shelobCorridorRow = level.shelobCorridorRow || 20;
+  game.shelobCorridorColRange = level.shelobCorridorColRange || [12, 50];
+  game.shelobGollumZoneA = gen.gollumSpawn || level.gollumSpawnTile || null;
+  game.shelobGollumZoneB = gen.gollumZoneBTile || level.gollumZoneBTile || null;
+  game.shelobGollumAFired = false;
+  game.shelobGollumBFired = false;
+  game.roomCenter = null;
+  game.doorTile = null;
+  game.orcs = [];
+  game.haradrim = [];
+  game.pellets = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+  game.pelletsRemaining = 0;
+
+  const fs = gen.frodoSpawn || level.spawnTile;
+  game.player = new Entity(fs.x, fs.y, SPEED_FRODO, SPRITES.frodo);
+
+  // Gollum starts unspawned. Entering a zone bounding-box arms a 1.5 s
+  // telegraph (skitter sound + spider-sense arrow toward the spawn marker),
+  // then Gollum spawns at the zone's marker and BFS-chases for 10 s.
+  // Contact = wrestle-mash (4 presses; a held key does NOT count). On break,
+  // Gollum FLEES for 15 s before re-arming the chase. Per zone, the latch
+  // only fires once — re-entering a "done" zone does nothing.
+  game.gollum = null;
+  game.shelobGollumState = 'idle';      // 'idle' | 'telegraph' | 'chasing' | 'wrestling' | 'fleeing' | 'done'
+  game.shelobGollumZone = null;         // 'A' | 'B' once armed
+  game.shelobGollumTelegraphStart = 0;
+  game.shelobGollumTelegraphUntil = 0;
+  game.shelobGollumChaseStart = 0;
+  game.shelobGollumFleeUntil = 0;
+  game.shelobGollumNextMutterAt = 0;
+  game.shelobGollumMutterIdx = 0;
+  game.shelobWrestle = false;
+  game.shelobWrestleCount = 0;
+
+  // Shelob herself — patrols row 20 between cols 12 and 50. When Frodo
+  // enters the corridor she approaches; when he ducks into a hide pocket /
+  // side tunnel she pauses briefly, then resumes the patrol. Rendered as a
+  // 3-tile-wide body manually; collision uses an AABB on her center.
+  const [c0, c1] = game.shelobCorridorColRange;
+  const midC = Math.round((c0 + c1) / 2);
+  // Initial speed reflects her max intended (APPROACH) so the substep
+  // normalizer in update() sizes N correctly. Per-state speed targets are
+  // applied each tick inside the L9 block in tickOnce.
+  game.shelob = new Entity(midC, game.shelobCorridorRow, SPEED_FRODO * 1.2, null);
+  game.shelob.dir = { x: 1, y: 0 };
+  game.shelob.nextDir = { x: 1, y: 0 };
+  game.shelobBigState = 'patrolling';     // 'patrolling' | 'approaching' | 'waiting'
+  game.shelobBigWaitUntil = 0;
+  game.shelobBigLastPatrolDir = 1;        // remembered patrol heading so 'waiting' → 'patrolling' resumes coherently
+
+  // Final burst — null until Frodo climbs into the goal approach (col ≥ 54,
+  // rows 5–8). At that point Shelob bursts from the rock below to seal the
+  // retreat; she does not chase. {x, y, spawnedMs} once triggered.
+  game.shelobBurst = null;
+
+  // Small spiders — ambient rappel drops on a 4–6 s cadence (2–3 s in the
+  // south web maze when Frodo's nearby). Each spider telegraphs for 1 s,
+  // then lands and BFS-chases Frodo for 5 s before retreating.
+  game.shelobSpiders = [];
+  game.shelobNextSpiderSpawnAt = performance.now() + 3000;  // grace window after level start
 }
 
 function startClassicLevel(level) {
@@ -4875,6 +5914,64 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     return;
   }
+  // L9 — struggle-mash takes priority over everything else. While STUCK in
+  // a web OR locked in a Gollum wrestle, ANY *fresh* keypress decrements the
+  // counter. `e.repeat === true` means the OS is auto-firing this event
+  // because a key is being held — those DO NOT count, so the player has to
+  // actually mash, not just lean on a key.
+  if (game.state === 'playing' && game.mode === 'shelob' && !e.repeat &&
+      (game.shelobStuck || game.shelobWrestle)) {
+    if (game.shelobStuck) {
+      game.shelobStuckCount = Math.max(0, game.shelobStuckCount - 1);
+      if (game.shelobStuckCount === 0) {
+        game.shelobStuck = false;
+        // Clean break — reset both the standing-lock clock and the consecutive
+        // web counter so the player gets the full 1 s grace + 4 fresh web
+        // tiles before he can be re-locked.
+        game.shelobWebStandSinceMs = performance.now();
+        game.shelobConsecutiveWebs = 0;
+      }
+    } else if (game.shelobWrestle) {
+      game.shelobWrestleCount = Math.max(0, game.shelobWrestleCount - 1);
+      if (game.shelobWrestleCount === 0) {
+        // Frodo throws Gollum off. Gollum FLEES for 15 s, then re-arms the
+        // chase (resetting the 10 s no-contact timer when he comes back).
+        game.shelobWrestle = false;
+        game.shelobGollumState = 'fleeing';
+        game.shelobGollumFleeUntil = performance.now() + 15000;
+        // Clear Gollum's decision history so the next AI tick picks a flee
+        // direction immediately instead of being skipped by the same-tile
+        // gate.
+        if (game.gollum) game.gollum.lastDecisionTile = { x: -1, y: -1 };
+        l9PlaySkitter(400);
+      }
+    }
+    e.preventDefault();
+    return;
+  }
+  // Swallow auto-repeat keydowns while stuck/wrestling so the player can't
+  // bypass the press-don't-hold rule via key-repeat.
+  if (game.state === 'playing' && game.mode === 'shelob' && e.repeat &&
+      (game.shelobStuck || game.shelobWrestle)) {
+    e.preventDefault();
+    return;
+  }
+  // L9 Shelob's Lair — SPACE invokes the Phial of Galadriel (one-shot).
+  // Takes precedence over the DEBUG SPACE skip below so the L9 SPACE prompt
+  // works as designed. If the Phial isn't yet collected (or already invoked),
+  // SPACE in shelob mode is a no-op rather than the level-skip cheat.
+  if (e.key === ' ' && game.state === 'playing' && game.mode === 'shelob') {
+    if (game.shelobPhialCollected && !game.shelobPhialInvoked) {
+      const now = performance.now();
+      game.shelobPhialInvoked = true;
+      game.shelobPhialFlashUntil = now + 400;     // 0.4 s white flash
+      game.shelobPhialInvokeMs = now;             // start of the 2 s Eärendil text
+      // Spider scatter + Shelob recoil + 2-tile auto-repel aura wire up
+      // alongside the spider/Shelob AIs (L9.md TODO §2.6 / §2.9).
+    }
+    e.preventDefault();
+    return;
+  }
   // DEBUG: space bar = instant level clear. Remove before shipping.
   if (e.key === ' ' && game.state === 'playing') {
     onLevelCleared();
@@ -4968,13 +6065,38 @@ function tickOnce() {
     _origPlayerSpeed = game.player.speed;
     game.player.speed = _origPlayerSpeed * (lvl.wadeSpeedMul || 0.7);
   }
+  // L9 Shelob's Lair — each consecutive web tile Frodo enters reduces his
+  // speed by 25 percentage points. 1 web = 75%, 2 = 50%, 3 = 25%, 4 = 0
+  // (forced STUCK — same struggle-mash escape as the 1-second standing lock).
+  // STUCK and a Gollum wrestle both freeze him entirely (speed = 0); the
+  // lock + struggle book-keeping itself runs in the shelob block in the
+  // post-step section below.
+  let _origGollumSpeed = null;
+  if (game.mode === 'shelob') {
+    if (game.shelobStuck || game.shelobWrestle) {
+      _origPlayerSpeed = game.player.speed;
+      game.player.speed = 0;
+      if (game.shelobWrestle && game.gollum) {
+        _origGollumSpeed = game.gollum.speed;
+        game.gollum.speed = 0;
+      }
+    } else if (game.shelobWebTiles &&
+               game.shelobWebTiles.has(`${game.player.tx},${game.player.ty}`)) {
+      const consec = game.shelobConsecutiveWebs || 0;
+      const mul = Math.max(0, 1 - 0.25 * consec);
+      _origPlayerSpeed = game.player.speed;
+      game.player.speed = _origPlayerSpeed * mul;
+    }
+  }
   game.player.step(game.maze);
   if (_origPlayerSpeed !== null) game.player.speed = _origPlayerSpeed;
+  if (_origGollumSpeed !== null && game.gollum) game.gollum.speed = _origGollumSpeed;
   const px = game.player.tx, py = game.player.ty;
   // Marsh / gate trail — record every fresh tile Frodo enters so Sam can
   // retrace his steps exactly (L4: keeps Sam off water hazards; L5: keeps
   // him on hills wherever Frodo was, which was hills wherever it was safe).
-  if ((game.mode === 'marsh' || game.mode === 'gate' || game.mode === 'forest') &&
+  if ((game.mode === 'marsh' || game.mode === 'gate' || game.mode === 'forest' ||
+       game.mode === 'cirith') &&
       (px !== prevPx || py !== prevPy)) {
     game.frodoTrail.push({ x: px, y: py });
   }
@@ -5098,6 +6220,8 @@ function tickOnce() {
     orc.ai(game.maze);
     orc.step(game.maze);
   }
+  // L10 — march the faction marchers (spawn / seek / duel / resolve).
+  if (game.mode === 'tower') updateTowerMarchers(performance.now());
   // L5 Haradrim — march the path. Remove any rank that reaches the top path
   // row (row 3, just below the gate iron); the visual reads as walking
   // through the threshold and out of view.
@@ -5435,12 +6559,21 @@ function tickOnce() {
         leader.nextDir = { x: 0, y: 0 };
       }
       // Rangers wander around leader. Front-tagged rangers roam ahead of leader;
-      // others cluster at or slightly behind. All stay within ~3 tiles of leader.
-      const wanderR = 3;
+      // others cluster at or slightly behind. Hard 5-tile leash: if a ranger
+      // ever exceeds 5 Manhattan tiles from Faramir, drop the wander target
+      // and BFS straight back to his tile.
+      const wanderR = 5;
+      const LEASH = 5;
       for (let i = 1; i < fmn.units.length; i++) {
         const u = fmn.units[i];
         const distToLeader = Math.abs(u.tx - leader.tx) + Math.abs(u.ty - leader.ty);
-        if (!u.wanderTarget || (u.tx === u.wanderTarget.x && u.ty === u.wanderTarget.y) || distToLeader > wanderR * 2) {
+        if (distToLeader > LEASH) {
+          const nxt = bfsNextStep(game.maze, u.tx, u.ty, leader.tx, leader.ty, tileBlockedForEnemy);
+          u.nextDir = nxt ? { x: nxt.x - u.tx, y: nxt.y - u.ty } : { x: 0, y: 0 };
+          u.wanderTarget = null;
+          continue;
+        }
+        if (!u.wanderTarget || (u.tx === u.wanderTarget.x && u.ty === u.wanderTarget.y) || distToLeader > wanderR) {
           const candidates = [];
           for (let dy = -wanderR; dy <= wanderR; dy++) {
             for (let dx = -wanderR; dx <= wanderR; dx++) {
@@ -5448,6 +6581,7 @@ function tickOnce() {
               // Rear rangers: behind or beside leader (dx <= 0).
               if (u.wanderFront && dx < 1) continue;
               if (!u.wanderFront && dx > 0) continue;
+              if (Math.abs(dx) + Math.abs(dy) > LEASH) continue;
               const nx = leader.tx + dx, ny = leader.ty + dy;
               if (nx >= 0 && ny >= 0 && nx < COLS && ny < ROWS && game.maze[ny][nx] === 0) {
                 candidates.push({ x: nx, y: ny });
@@ -5730,7 +6864,13 @@ function tickOnce() {
       }
     }
   }
-  if (game.gollum && collide(game.player, game.gollum)) return loseLife();
+  // L8 Cirith Ungol — Gollum is a guide, not a threat. He stands on the stair
+  // and Frodo may share his tile while squeezing past.
+  // L9 Shelob's Lair — Gollum contact triggers the wrestle-mash beat (not
+  // implemented yet); for the v2 scaffold he's a stationary background
+  // entity Frodo may walk past freely so the new map is fully explorable.
+  if (game.gollum && game.mode !== 'cirith' && game.mode !== 'shelob' &&
+      collide(game.player, game.gollum)) return loseLife();
   if (game.boromir && !game.boromirStopped && !ringActive) {
     if (collide(game.player, game.boromir)) return loseLife();
     // Cone attack — same shape as L1/L2 fellowship Boromir, but here it kills
@@ -5936,6 +7076,485 @@ function tickOnce() {
 
   // L7 Osgiliath — full mechanics: formation escort, orc tide, Nazgûl sweeps,
   // rubble collapses, sewer goal.
+  // L8 Cirith Ungol — pure precision climb. Void = death, tunnel = win,
+  // crumble tiles arm a 0.9 s timer when stepped on and collapse to void at
+  // expiry. Lembas pickups award score on entry.
+  if (game.mode === 'cirith') {
+    const lvl = LEVELS[game.level - 1];
+    const now = performance.now();
+    const key = `${px},${py}`;
+
+    // Lembas grab.
+    if (game.cirithLembas && game.cirithLembas.has(key)) {
+      const val = game.cirithLembas.get(key);
+      game.score += val;
+      game.cirithLembas.delete(key);
+      game.cirithLembasGrabbed = (game.cirithLembasGrabbed || 0) + 1;
+      game.bubble = { text: `+${val} lembas`, source: game.player, untilMs: now + 1200 };
+    }
+
+    // Crumble timer arm — Frodo or Sam stepping onto a crumble tile starts the
+    // collapse countdown (Gollum is weightless, per the L8 design). Tile only
+    // arms once; subsequent entries don't reset.
+    const armCrumble = (k) => {
+      if (!game.cirithCrumbleTiles || !game.cirithCrumbleTiles.has(k)) return;
+      if (game.cirithCrumbleState.has(k)) return;
+      game.cirithCrumbleState.set(k, { steppedMs: now, collapsed: false });
+    };
+    armCrumble(key);
+    if (game.sam) armCrumble(`${game.sam.tx},${game.sam.ty}`);
+
+    // Crumble collapse — any tile whose timer has elapsed becomes void. We
+    // convert the maze tile to a wall (m=1) and add it to chasmTiles so the
+    // death check below catches anyone standing on it.
+    const timer = (lvl && lvl.crumbleTimerMs) || 900;
+    for (const [k, state] of game.cirithCrumbleState) {
+      if (state.collapsed) continue;
+      if (now - state.steppedMs >= timer) {
+        state.collapsed = true;
+        const [cx, cy] = k.split(',').map(Number);
+        game.chasmTiles.add(k);
+        // Don't flip m to 1 — chasm semantics already kill on entry, and
+        // leaving m=0 lets in-flight entities finish their substep cleanly
+        // instead of stuttering against a freshly-spawned wall.
+      }
+    }
+
+    // Void = fall. Frodo stepping onto any chasm tile (original void or
+    // newly-collapsed crumble) loses a life.
+    if (game.chasmTiles && game.chasmTiles.has(key)) return loseLife();
+
+    // Sam falling = level lost (same as Frodo dying, per L8 design). The
+    // SAM! rescue beat for crumble-drops lands in the next mechanic pass.
+    if (game.sam && game.chasmTiles &&
+        game.chasmTiles.has(`${game.sam.tx},${game.sam.ty}`)) {
+      return loseLife();
+    }
+
+    // Tunnel mouth = win.
+    if (game.goalTiles && game.goalTiles.has(key)) return onLevelCleared();
+  }
+
+  // L10 The Tower — Sam's ascent. Lembas + Ring pickups, void/parapet death,
+  // Frodo's cell = win. The faction marchers/duels/hunters, hazard cadences,
+  // the Ring's invisibility effect on enemies, and the descent are later passes.
+  if (game.mode === 'tower') {
+    const now = performance.now();
+    const key = `${px},${py}`;
+
+    // Lembas — bonus points (the level's scattered "dots").
+    if (game.towerLembas && game.towerLembas.has(key)) {
+      const val = game.towerLembas.get(key);
+      game.score += val;
+      game.towerLembas.delete(key);
+      game.towerLembasGrabbed = (game.towerLembasGrabbed || 0) + 1;
+      game.bubble = { text: `+${val} lembas`, source: game.player, untilMs: now + 1200 };
+    }
+
+    // Ring power-up — grab for ~5 s of invisibility. For now this arms the timer
+    // + telegraph; the hunter-aggro-drop and wraith-vision render land with the
+    // faction pass (there are no enemies to lose track of Sam yet).
+    if (game.towerRings && game.towerRings.has(key)) {
+      const lvl = LEVELS[game.level - 1];
+      game.towerRings.delete(key);
+      game.towerInvisibleUntil = now + ((lvl && lvl.ringInvisibilityMs) || 5000);
+      game.bubble = { text: 'The Ring — invisible!', source: game.player, untilMs: now + 1500 };
+    }
+
+    // Void / parapet drop = fall (chasm semantics, reused from L8).
+    if (game.chasmTiles && game.chasmTiles.has(key)) return loseLife();
+
+    // Marcher contact = death — a marching OR dueling enemy is lethal to the
+    // touch (duels are cover you route AROUND, never through). Wearing the Ring
+    // (invisible) lets Sam slip through untouched.
+    if (now >= (game.towerInvisibleUntil || 0) && game.towerMarchers) {
+      for (const m of game.towerMarchers) {
+        if (m.state === 'dying' || m.state === 'gone') continue;
+        if (Math.abs(m.px - game.player.x) < TILE * 0.7 &&
+            Math.abs(m.py - game.player.y) < TILE * 0.7) return loseLife();
+      }
+    }
+
+    // Frodo's cell (C) at the summit = win (ascent goal).
+    if (game.goalTiles && game.goalTiles.has(key)) return onLevelCleared();
+  }
+
+  if (game.mode === 'shelob') {
+    // L9 — goal check first so the win lands before any other tile effects.
+    const key = `${px},${py}`;
+    if (game.goalTiles && game.goalTiles.has(key)) return onLevelCleared();
+
+    const now = performance.now();
+
+    // Torch pickup — picking up a second torch resets the burn timer at +2 (does NOT stack to +4).
+    if (game.shelobTorchPickupTiles && game.shelobTorchPickupTiles.has(key)) {
+      game.shelobTorchPickupTiles.delete(key);
+      game.shelobTorchUntil = now + 10000;
+    }
+
+    // Phial pickup — arms the SPACE invoke (no immediate effect; player chooses when to spend it).
+    if (game.shelobPhialTile && game.shelobPhialTile.x === px && game.shelobPhialTile.y === py &&
+        !game.shelobPhialCollected) {
+      game.shelobPhialCollected = true;
+      game.shelobPhialTile = null;
+    }
+
+    // Egg sac — bursts the instant Frodo steps onto it, spraying lembas onto
+    // every walkable tile around it (the tile he's standing on included, so
+    // there's always at least one to grab). A skitter sells the pop (no screen
+    // shake, per user note).
+    if (game.shelobEggSacTiles && game.shelobEggSacTiles.has(key)) {
+      game.shelobEggSacTiles.delete(key);
+      l9PlaySkitter(300);
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = px + dx, ny = py + dy;
+          if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) continue;
+          if (game.maze[ny][nx] !== 0) continue;
+          const nk = `${nx},${ny}`;
+          if (game.goalTiles && game.goalTiles.has(nk)) continue;
+          if (game.shelobLembas.has(nk)) continue;
+          game.shelobLembas.set(nk, 150);
+        }
+      }
+    }
+
+    // Lembas grab (dropped by burst egg sacs).
+    if (game.shelobLembas && game.shelobLembas.has(key)) {
+      const val = game.shelobLembas.get(key);
+      game.score += val;
+      game.shelobLembas.delete(key);
+      game.bubble = { text: `+${val} lembas`, source: game.player, untilMs: now + 1000 };
+    }
+
+    // Web lock book-keeping. Two ways to become STUCK:
+    //   (1) 1.0 s standing still on a single web tile.
+    //   (2) 4 consecutive web tiles entered in a row (each web reduces speed
+    //       by 25 percentage points → 4th web is 0 % → forced STUCK).
+    // Struggle-mash escape is the same in both cases; on escape, the
+    // consecutive count resets so the player gets a clean break before the
+    // next 4-web stretch threatens him. (Spider summon on stuck wires in
+    // alongside the spider-rappel system per L9.md TODO §2.4 + §2.6.)
+    const onWeb = game.shelobWebTiles && game.shelobWebTiles.has(key);
+    if (game.shelobStuck) {
+      // Stuck — no tile change can happen (speed is 0 during STUCK). The
+      // struggle-mash counter is decremented from the keydown handler.
+    } else if (onWeb) {
+      const freshTile = !game.shelobWebTile ||
+        game.shelobWebTile.x !== px || game.shelobWebTile.y !== py;
+      if (freshTile) {
+        game.shelobWebTile = { x: px, y: py };
+        game.shelobWebStandSinceMs = now;
+        game.shelobConsecutiveWebs = (game.shelobConsecutiveWebs || 0) + 1;
+        if (game.shelobConsecutiveWebs >= 4) {
+          game.shelobStuck = true;
+          game.shelobStuckCount = 5;
+        }
+      } else if (now - game.shelobWebStandSinceMs >= 1000) {
+        game.shelobStuck = true;
+        game.shelobStuckCount = 5;
+      }
+    } else {
+      game.shelobWebTile = null;
+      game.shelobWebStandSinceMs = 0;
+      game.shelobConsecutiveWebs = 0;
+    }
+
+    // ----- Gollum (episodic ambush) state machine -----
+    // Zone bbox check + per-zone latch. Only one Gollum encounter at a time;
+    // re-entering a zone that's already "done" does nothing.
+    const inZoneA =
+      px >= 8 && px <= 14 && py >= 7 && py <= 11 &&
+      !game.shelobGollumAFired && game.shelobGollumState === 'idle';
+    const inZoneB =
+      px >= 50 && px <= 55 && py >= 13 && py <= 17 &&
+      !game.shelobGollumBFired && game.shelobGollumState === 'idle';
+
+    if (inZoneA || inZoneB) {
+      const zone = inZoneA ? 'A' : 'B';
+      const marker = zone === 'A' ? game.shelobGollumZoneA : game.shelobGollumZoneB;
+      if (marker) {
+        if (zone === 'A') game.shelobGollumAFired = true;
+        else              game.shelobGollumBFired = true;
+        game.shelobGollumState = 'telegraph';
+        game.shelobGollumZone = zone;
+        game.shelobGollumTelegraphStart = now;
+        game.shelobGollumTelegraphUntil = now + 1500;
+        l9PlaySkitter(750);
+      }
+    }
+
+    // Telegraph → spawn.
+    if (game.shelobGollumState === 'telegraph' && now >= game.shelobGollumTelegraphUntil) {
+      const marker = game.shelobGollumZone === 'A'
+        ? game.shelobGollumZoneA : game.shelobGollumZoneB;
+      const g = new Gollum(marker.x, marker.y, SPEED_FRODO * 0.25, SPRITES.gollum);
+      g.ai = function (maze) {
+        if (!this.atCenter()) return;
+        if (this.tx === this.lastDecisionTile.x && this.ty === this.lastDecisionTile.y) return;
+        if (game.shelobWrestle) { this.nextDir = { x: 0, y: 0 }; return; }
+        if (game.shelobGollumState === 'fleeing') {
+          // Flee — greedy step away from Frodo. Pick the open neighbor that
+          // maximises Manhattan distance from Frodo; tiebreak by avoiding
+          // doubling back on lastDecisionTile.
+          let bestDir = { x: 0, y: 0 }, bestD = -Infinity;
+          for (const d of DIR_LIST) {
+            const nx = this.tx + d.x, ny = this.ty + d.y;
+            if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) continue;
+            if (maze[ny][nx] !== 0) continue;
+            const dist = Math.abs(nx - game.player.tx) + Math.abs(ny - game.player.ty);
+            if (dist > bestD) { bestD = dist; bestDir = d; }
+          }
+          this.nextDir = bestDir;
+          return;
+        }
+        // chasing — straight BFS toward Frodo.
+        const next = bfsNextStep(maze, this.tx, this.ty,
+          game.player.tx, game.player.ty);
+        if (next) this.nextDir = { x: next.x - this.tx, y: next.y - this.ty };
+      };
+      game.gollum = g;
+      game.shelobGollumState = 'chasing';
+      game.shelobGollumChaseStart = now;
+      game.shelobGollumNextMutterAt = now + 1200;
+      l9PlayHiss(500);
+    }
+
+    // 10-second chase clock — gives up if Frodo evades.
+    if (game.shelobGollumState === 'chasing' &&
+        now - game.shelobGollumChaseStart >= 10000) {
+      game.shelobGollumState = 'done';
+      game.gollum = null;
+    }
+
+    // Wrestle on contact during chase.
+    if (game.shelobGollumState === 'chasing' && game.gollum &&
+        collide(game.player, game.gollum)) {
+      game.shelobWrestle = true;
+      game.shelobWrestleCount = 4;
+      game.shelobGollumState = 'wrestling';
+    }
+
+    // Flee timer — 15 s away from Frodo, then back to chasing.
+    if (game.shelobGollumState === 'fleeing' && now >= game.shelobGollumFleeUntil) {
+      game.shelobGollumState = 'chasing';
+      game.shelobGollumChaseStart = now;
+      game.shelobGollumNextMutterAt = now + 1500;
+      l9PlayHiss(450);
+    }
+
+    // Mutter bubbles during chase.
+    if ((game.shelobGollumState === 'chasing' || game.shelobGollumState === 'fleeing') &&
+        game.gollum && now >= game.shelobGollumNextMutterAt) {
+      const MUTTERS_CHASE = [
+        "sneaky little hobbit…",
+        "we hates it, precious…",
+        "where is it…",
+        "we wants it…",
+      ];
+      const MUTTERS_FLEE = [
+        "nasty Baggins!",
+        "it hurts us!",
+        "away, away…",
+      ];
+      const lines = game.shelobGollumState === 'fleeing' ? MUTTERS_FLEE : MUTTERS_CHASE;
+      game.bubble = {
+        text: lines[(game.shelobGollumMutterIdx++) % lines.length],
+        source: game.gollum,
+        untilMs: now + 2000,
+      };
+      game.shelobGollumNextMutterAt = now + 2000 + Math.random() * 1000;
+    }
+
+    // ----- Shelob (the great spider) — corridor patroller -----
+    // She walks row 20 between cols 12 and 50 at normal (Frodo) speed — the
+    // whole corridor is webbed, but webs don't slow her. When Frodo steps
+    // into the hallway she simply turns to face him and walks his way (no
+    // speed boost, so he can always outrun her by ducking into a side
+    // tunnel / hide pocket); otherwise she patrols, reversing at the edges.
+    // Lethal on contact via a 3-tile-wide AABB on her center.
+    if (game.shelob && !game.debugInvincible) {
+      const [sc0, sc1] = game.shelobCorridorColRange;
+      const corridorRow = game.shelobCorridorRow;
+      const frodoInCorridor =
+        py === corridorRow && px >= sc0 && px <= sc1;
+      const subN = game._substepN || 1;
+      // Stay strictly below SUBSTEP_MAX=1.5 so Entity.atCenter() snaps cleanly.
+      // Half of Frodo's clear-floor speed — slow, looming dread (per user note).
+      game.shelob.speed = (SPEED_FRODO * 0.5) / subN;
+
+      if (frodoInCorridor) {
+        // Turn toward Frodo.
+        const desiredDir = Math.sign(px - game.shelob.tx);
+        if (desiredDir !== 0) {
+          game.shelob.nextDir = { x: desiredDir, y: 0 };
+          game.shelobBigLastPatrolDir = desiredDir;
+        }
+      } else {
+        // Patrolling — reverse at corridor edges. nextDir set each tick so
+        // Entity.step picks it up at the next tile center.
+        if (game.shelob.tx >= sc1) {
+          game.shelob.nextDir = { x: -1, y: 0 };
+          game.shelobBigLastPatrolDir = -1;
+        } else if (game.shelob.tx <= sc0) {
+          game.shelob.nextDir = { x: 1, y: 0 };
+          game.shelobBigLastPatrolDir = 1;
+        } else if (!game.shelob.nextDir.x) {
+          game.shelob.nextDir = { x: game.shelobBigLastPatrolDir || 1, y: 0 };
+        } else {
+          game.shelobBigLastPatrolDir = game.shelob.nextDir.x;
+        }
+      }
+      // Step her. She walks pure-horizontal along row 20; canMove uses the
+      // maze grid so she naturally stops at cols 12 / 50 walls but the
+      // dir-reversal above flips her before that happens.
+      game.shelob.step(game.maze);
+
+      // Death check — 3-tile-wide AABB on her center (1.5 tiles each side).
+      const sxd = Math.abs(game.player.x - game.shelob.x);
+      const syd = Math.abs(game.player.y - game.shelob.y);
+      if (sxd < TILE * 1.5 && syd < TILE * 1.0) return loseLife();
+    }
+
+    // ----- Shelob final burst (top-east approach to the goal) -----
+    // The instant Frodo climbs into the goal approach (col ≥ 54, rows 5–8),
+    // Shelob bursts from the rock just below — a wall of dread cutting off any
+    // retreat. She does NOT chase: she's a one-way gate. Touching the goal
+    // (handled at the top of this block) is the win and ends the level. The
+    // only way to die here is to flee back down (row ≥ 9) in the east columns
+    // (col ≥ 53), straight into her. The patrol Shelob (down at row 20, which
+    // is on-screen when the camera is clamped to the top) is removed so only
+    // the bursting Shelob is visible — it reads as the same spider relocating.
+    if (!game.shelobBurst && px >= 54 && py >= 5 && py <= 8) {
+      game.shelobBurst = { x: 54, y: 9, spawnedMs: now };
+      game.shelob = null;
+      game.shake = Math.max(game.shake, 22);
+      l9PlayHiss(900);
+    }
+    if (game.shelobBurst && !game.debugInvincible && px >= 53 && py >= 9) {
+      return loseLife();
+    }
+
+    // ----- Small spiders — ambient rappel drops -----
+    // Spawn cadence: 4–6 s by default, 2–3 s when Frodo is anywhere in the
+    // south web-maze region (rows 30–34). Spawn tile is picked OUTSIDE
+    // Frodo's current visibility radius so the drop is a real ambush.
+    if (now >= game.shelobNextSpiderSpawnAt) {
+      const torchActive = now < game.shelobTorchUntil;
+      const radius =
+        (game.shelobVisibilityRadius || 3) +
+        (torchActive ? 2 : 0) +
+        (game.shelobPhialInvoked ? 3 : 0);
+      // Random walkable tile within 8 tiles of Frodo but outside the lit ring.
+      // Cap the attempt count so a fully-lit Frodo doesn't burn the loop.
+      let pick = null;
+      for (let attempt = 0; attempt < 40; attempt++) {
+        const dx = Math.floor(Math.random() * 17) - 8;  // -8 to +8
+        const dy = Math.floor(Math.random() * 17) - 8;
+        const tx = px + dx, ty = py + dy;
+        if (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) continue;
+        if (game.maze[ty][tx] !== 0) continue;
+        // Don't drop ON Frodo or directly on the goal.
+        if (tx === px && ty === py) continue;
+        if (game.goalTiles && game.goalTiles.has(`${tx},${ty}`)) continue;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        if (d <= radius + 0.5) continue;        // skip if inside the lit ring
+        if (d > 8) continue;
+        pick = { x: tx, y: ty };
+        break;
+      }
+      if (pick) {
+        // Phial auto-repel — telegraph drops within 2 tiles of Frodo just
+        // never happen after the Phial is invoked.
+        const dToFrodo =
+          Math.sqrt((pick.x - px) ** 2 + (pick.y - py) ** 2);
+        if (!game.shelobPhialInvoked || dToFrodo > 2) {
+          game.shelobSpiders.push(new Spider(pick.x, pick.y));
+        }
+      }
+      // Reschedule. Faster cadence inside the south web-maze region.
+      const inWebMaze = py >= 30 && py <= 34;
+      const minMs = inWebMaze ? 2000 : 4000;
+      const maxMs = inWebMaze ? 3000 : 6000;
+      game.shelobNextSpiderSpawnAt = now + minMs + Math.random() * (maxMs - minMs);
+    }
+
+    // Per-spider tick: telegraph → land (or retract on light) → chase → despawn.
+    for (let i = game.shelobSpiders.length - 1; i >= 0; i--) {
+      const sp = game.shelobSpiders[i];
+      if (sp.state === 'telegraph') {
+        if (now >= sp.telegraphEndMs) {
+          // Light check — if Frodo's effective radius now covers this tile,
+          // the spider retracts and never lands. Same for the Phial aura.
+          const torchActive = now < game.shelobTorchUntil;
+          const radius =
+            (game.shelobVisibilityRadius || 3) +
+            (torchActive ? 2 : 0) +
+            (game.shelobPhialInvoked ? 3 : 0);
+          const dt =
+            Math.sqrt((sp.tx - px) ** 2 + (sp.ty - py) ** 2);
+          if (dt <= radius + 0.5) {
+            game.shelobSpiders.splice(i, 1);
+            continue;
+          }
+          sp.state = 'chasing';
+          sp.despawnMs = now + 5000;
+          sp.lastDecisionTile = { x: -1, y: -1 };
+        }
+      } else if (sp.state === 'chasing') {
+        sp.ai(game.maze);
+        sp.step(game.maze);
+        // Once the spider steps into Frodo's lit ring, give it a 4-tile pursuit
+        // budget; when it runs out it gives up and skitters off. This keeps
+        // spiders threatening-but-escapable rather than instant kills.
+        const torchActive = now < game.shelobTorchUntil;
+        const radius =
+          (game.shelobVisibilityRadius || 3) +
+          (torchActive ? 2 : 0) +
+          (game.shelobPhialInvoked ? 3 : 0);
+        const dt = Math.sqrt((sp.tx - px) ** 2 + (sp.ty - py) ** 2);
+        if (!sp.engaged && dt <= radius + 0.5) {
+          sp.engaged = true;
+          sp.lightTilesLeft = 4;
+          sp.lastCountedTile = `${sp.tx},${sp.ty}`;
+        }
+        if (sp.engaged) {
+          const curTile = `${sp.tx},${sp.ty}`;
+          if (curTile !== sp.lastCountedTile) {
+            sp.lastCountedTile = curTile;
+            sp.lightTilesLeft--;
+          }
+          if (sp.lightTilesLeft <= 0) {
+            sp.state = 'retreat';
+            sp.retreatStartMs = now;
+          }
+        }
+        if (collide(game.player, sp) && !game.debugInvincible) return loseLife();
+        if (sp.state === 'chasing' && now >= sp.despawnMs) {
+          sp.state = 'retreat';
+          sp.retreatStartMs = now;
+        }
+      } else if (sp.state === 'retreat') {
+        // Brief upward retreat animation (~300ms) then despawn.
+        if (now - sp.retreatStartMs >= 300) {
+          game.shelobSpiders.splice(i, 1);
+        }
+      }
+    }
+    // Phial-invoke scatter — when SPACE was just pressed and shelobPhialFlashUntil > now,
+    // any currently-active spiders flee back up their threads. We trigger this
+    // once when the flash starts: detect by sp.spawnMs < phialInvokeMs and not yet retreating.
+    if (game.shelobPhialInvokeMs > 0 &&
+        now - game.shelobPhialInvokeMs < 100) {
+      for (const sp of game.shelobSpiders) {
+        if (sp.state !== 'retreat') {
+          sp.state = 'retreat';
+          sp.retreatStartMs = now;
+        }
+      }
+    }
+  }
+
   if (game.mode === 'osgiliath') {
     const lvl = LEVELS[game.level - 1];
     const now = performance.now();
@@ -6862,10 +8481,13 @@ function update(dt) {
   if (game.troll) speeds.push(game.troll.speed);
   for (const et of game.endTrolls) speeds.push(et.speed);
   for (const a of game.arrows) speeds.push(a.speed);
+  if (game.shelob) speeds.push(game.shelob.speed);
+  if (game.shelobSpiders) for (const sp of game.shelobSpiders) speeds.push(sp.speed);
   const maxSpeed = Math.max(...speeds);
   const N = Math.max(1, Math.ceil(maxSpeed / SUBSTEP_MAX));
 
   const origPlayer = game.player.speed;
+  const origGollumRef = game.gollum;
   const origGollum = game.gollum ? game.gollum.speed : 0;
   const origBoromir = game.boromir ? game.boromir.speed : 0;
   const origSmeagol = game.smeagol ? game.smeagol.speed : 0;
@@ -6878,7 +8500,15 @@ function update(dt) {
   const origFellowship = game.fellowship.map(f => f.speed);
   const origArrows = game.arrows.map(a => a.speed);
   const origEndTrolls = game.endTrolls.map(t => t.speed);
+  const origShelobRef = game.shelob;
+  const origShelob = game.shelob ? game.shelob.speed : 0;
+  const origSpiders = (game.shelobSpiders || []).map(s => s.speed);
   game.player.speed = origPlayer / N;
+  if (game.shelob) game.shelob.speed = origShelob / N;
+  if (game.shelobSpiders) game.shelobSpiders.forEach((s, i) => { s.speed = origSpiders[i] / N; });
+  // Expose the substep count so the L9 Shelob state machine can match her
+  // per-state speed targets (APPROACH/PATROL) against it inside tickOnce.
+  game._substepN = N;
   if (game.gollum) game.gollum.speed = origGollum / N;
   if (game.boromir) game.boromir.speed = origBoromir / N;
   if (game.smeagol) game.smeagol.speed = origSmeagol / N;
@@ -6897,7 +8527,16 @@ function update(dt) {
   }
 
   game.player.speed = origPlayer;
-  if (game.gollum) game.gollum.speed = origGollum;
+  // Only restore if this is the SAME Gollum we snapshotted at the top of the
+  // frame. L9 may spawn a Gollum mid-tick (zone latch) — that one has its
+  // full-speed value and shouldn't be reset to origGollum (which was 0).
+  if (game.gollum && game.gollum === origGollumRef) game.gollum.speed = origGollum;
+  if (game.shelob && game.shelob === origShelobRef) game.shelob.speed = origShelob;
+  if (game.shelobSpiders) {
+    game.shelobSpiders.forEach((s, i) => {
+      if (i < origSpiders.length) s.speed = origSpiders[i];
+    });
+  }
   if (game.boromir) game.boromir.speed = origBoromir;
   if (game.smeagol) game.smeagol.speed = origSmeagol;
   if (game.sam) game.sam.speed = origSam;
@@ -7498,6 +9137,37 @@ function loseLife() {
     updateCamera();
     return;
   }
+  // L8 — full restart: rearm crumbles, restore collapsed tiles, reseed spawns,
+  // wipe lembas grabbed state. resetPositions alone leaves chasmTiles polluted
+  // with collapsed crumbles, which would re-kill Frodo the moment he spawns
+  // near one.
+  if (game.mode === 'cirith') {
+    game.shake = 0;
+    const level = LEVELS[game.level - 1];
+    startCirithUngolLevel(level);
+    updateCamera();
+    return;
+  }
+  // L9 — full restart: rebuild the maze, re-arm webs/torches/Phial, clear the
+  // spider swarm, reset Gollum zones, and (critically) restore the patrol
+  // Shelob, which the final-burst trigger nulls out. resetPositions alone
+  // would leave game.shelob null and game.shelobBurst stuck on.
+  if (game.mode === 'shelob') {
+    game.shake = 0;
+    const level = LEVELS[game.level - 1];
+    startShelobLevel(level);
+    updateCamera();
+    return;
+  }
+  // L10 — full restart: rebuild the tower so collected lembas/Rings respawn and
+  // any future per-floor enemy/hazard state starts clean.
+  if (game.mode === 'tower') {
+    game.shake = 0;
+    const level = LEVELS[game.level - 1];
+    startTowerLevel(level);
+    updateCamera();
+    return;
+  }
   resetPositions();
 }
 
@@ -7659,6 +9329,73 @@ const THEMES = {
     rubbleDark: '#3a3428', rubbleMid: '#5a4e3c', rubbleHi: '#7a6e58', // cover piles
     sewerDark: '#0a0608', sewerArch: '#3a302a',
   },
+  cirith: {
+    // L8 Cirith Ungol — Mordor mountains: black volcanic rock layered over
+    // deep midnight-blue void. Stair stones read as pale weathered grey;
+    // void tiles get jagged peak silhouettes (drawn separately, see below).
+    bg: '#04060c',
+    wallDark: '#08080e', wallMid: '#10101a', wallShadow: '#020308',
+    floor: '#2a2a30',                                                    // dark rocky stair base
+    stairDark: '#1a1a20', stairMid: '#3a3a44', stairHi: '#5a5a64',       // chiseled rock layers
+    chasmDark: '#02040a', chasmMid: '#08101c', chasmLight: '#1a2238',    // midnight Mordor void
+    peakDark: '#000000', peakMid: '#0a0a14',                             // jagged rock silhouettes
+    crumbleDark: '#3a322a', crumbleMid: '#7a6a58', crumbleHi: '#a89684', // cracked stone
+    crumbleWarn: '#a83020',                                              // shake-warning tint
+    lembasDark: '#3a3018', lembasMid: '#a89048', lembasHi: '#e8d680',    // wrapped leaf bundle
+    watcherDark: '#0a0810', watcherMid: '#1a1820', watcherHi: '#322830', // statue silhouette
+    tunnelMouth: '#000000',
+  },
+  tower: {
+    // L10 The Tower (Cirith Ungol) — a black basalt watchtower lit red from
+    // within. Rough mortared blocks, torchlit ember glow, a black drop off the
+    // parapets. The decor motifs (chains, hanging meat, weapon racks, armor,
+    // spider-webs, bones, stray dogs, iron doors) are drawn procedurally in the
+    // tower render pass; these are the base palette + named accent colors.
+    bg: '#06040a',
+    wallDark: '#100a0c', wallMid: '#221a1c', wallShadow: '#060305',   // basalt blocks
+    wallMortar: '#0a0608',                                            // mortar joints
+    floor: '#241e20',                                                 // dark flagstone
+    floorGrime: '#1a1416', floorHi: '#3a302e',                        // grime + worn highlight
+    stairDark: '#1c1618', stairMid: '#3a3032', stairHi: '#5a4a48',    // worn stone steps
+    chasmDark: '#020104', chasmMid: '#0a0608', chasmLight: '#160c0e', // the black drop
+    ember: '#c8501c', emberHi: '#ff9a40', emberDim: '#5a1c0c',        // torch / brazier glow
+    blood: '#5a0e10', bloodDark: '#2a0608',                           // stains + hanging meat
+    iron: '#3a3640', ironHi: '#5a5664',                               // chains, weapons, bars
+    bone: '#cabfa0', boneDark: '#6a6048',                             // bones + skulls
+    web: '#b0acc4',                                                   // spider-webs in the corners
+    wood: '#3a2410', woodHi: '#5a3818',                               // barrels, hafts
+    dogFur: '#2a2420', dogFurHi: '#4a4038',                           // mangy stray hounds
+    watcherDark: '#0a0810', watcherMid: '#1a1820', watcherHi: '#322830',
+    cellGlow: '#e8c060',                                              // Frodo's cell beacon
+  },
+  shelob: {
+    // L9 Shelob's Lair — pitch-black cavern with faint phosphor-lichen
+    // accents on the walls. Floor reads as dark matted silk + dust; webs
+    // are pale silvery strands; egg sacs are pale greenish growths.
+    // Most of the level renders dark by default — the fog-of-war pass
+    // (next step) will overpaint everything outside Frodo's lit radius.
+    bg: '#020306',
+    wallDark: '#08070a', wallMid: '#14121a', wallShadow: '#020205',
+    wallLichenDim:   '#0e2a18',   // dark phosphor-green flecks on cave walls
+    wallLichenLit:   '#3a7a5a',   // brighter flecks (renders in lit radius)
+    floor:           '#1a161a',   // matted silk + dust
+    floorDust:       '#26201e',
+    webDim:          '#2a2632',   // web strands in fog
+    webLit:          '#a8a4c8',   // pale silver web strands in lit radius
+    webPhial:        '#dce0ff',   // shimmer under Phial light (later step)
+    eggSacDark:      '#1a2014',   // pale greenish growth shadow
+    eggSacMid:       '#3a4a2a',
+    eggSacHi:        '#7a8a4a',
+    torchFlame:      '#ffb060',
+    torchHandle:     '#5a3a1a',
+    phialDark:       '#3a4a6c',   // Phial of Galadriel — Eärendil's star
+    phialMid:        '#a8c0e8',
+    phialHi:         '#ffffff',
+    shelobBody:      '#040406',   // near-black silhouette
+    shelobLeg:       '#0a080c',
+    shelobEye:       '#7afcb8',   // pale-green compound eye glow
+    goalGlow:        '#f8e8b0',   // daylight slit at the exit
+  },
   gate: {
     // L5 Black Gate — dead basalt plain under a smoke-red sky. The path is
     // smooth trodden ash (lighter floor tint); hill terrain is darker,
@@ -7810,6 +9547,47 @@ function render() {
     }
   }
 
+  // L8 — rocky stair texture. After the flat dark-grey floor base, paint a
+  // deterministic chiseled-rock pattern on every walkable tile (chasm tiles
+  // get overpainted by the void render below, so it's safe to draw on them
+  // here — the rock won't actually show through). Crumble + lembas + goal
+  // tiles get their own custom render later that overrides this layer.
+  if (game.mode === 'cirith') {
+    const sDark = theme.stairDark || '#1a1a20';
+    const sMid  = theme.stairMid  || '#3a3a44';
+    const sHi   = theme.stairHi   || '#5a5a64';
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        if (game.maze[y][x] !== 0) continue;
+        // Skip chasm tiles — the void/mountain render below replaces them.
+        if (game.chasmTiles && game.chasmTiles.has(`${x},${y}`)) continue;
+        const px2 = x * TILE, py2 = y * TILE;
+        const seed = (x * 73 + y * 131) & 0xff;
+        // Layered rock face — dark base with mid-tone chunks and a couple of
+        // lighter chip highlights so it reads as broken stone, not flat fill.
+        ctx.fillStyle = sDark;
+        ctx.fillRect(px2 + 1, py2 + 1, TILE - 2, TILE - 2);
+        ctx.fillStyle = sMid;
+        ctx.fillRect(px2 + 3, py2 + 3, TILE - 6, TILE - 6);
+        // Chiseled corner notches (varied by seed)
+        ctx.fillStyle = sDark;
+        const n = seed % 4;
+        if (n === 0) { ctx.fillRect(px2 + 4, py2 + 4, 5, 4); ctx.fillRect(px2 + TILE - 10, py2 + TILE - 9, 6, 4); }
+        if (n === 1) { ctx.fillRect(px2 + TILE - 11, py2 + 4, 6, 5); ctx.fillRect(px2 + 5, py2 + TILE - 8, 5, 4); }
+        if (n === 2) { ctx.fillRect(px2 + 6, py2 + 10, 4, 4); ctx.fillRect(px2 + TILE - 12, py2 + 14, 5, 4); }
+        if (n === 3) { ctx.fillRect(px2 + 10, py2 + 6, 6, 3); ctx.fillRect(px2 + 8, py2 + TILE - 10, 5, 4); }
+        // Two small light highlights — rocky chips catching the dim light.
+        ctx.fillStyle = sHi;
+        const h1x = (seed * 3) % (TILE - 10) + 4;
+        const h1y = (seed * 5) % (TILE - 10) + 4;
+        ctx.fillRect(px2 + h1x, py2 + h1y, 2, 2);
+        const h2x = (seed * 7) % (TILE - 10) + 4;
+        const h2y = (seed * 11) % (TILE - 10) + 4;
+        ctx.fillRect(px2 + h2x, py2 + h2y, 2, 1);
+      }
+    }
+  }
+
   // L6 — rocky ridge above the V. Rows 0–5 paint over the mossy forest
   // floor with a stone palette + crag flecks so the elevation reads as
   // weathered Gondorian highland. Per-row gradient: row 5 (touching the
@@ -7878,6 +9656,8 @@ function render() {
       if (layoutCh === 'O' || layoutCh === 'b' || layoutCh === 'l') continue;
       if (layoutCh === 'G' || layoutCh === 'o' || layoutCh === 'X') continue;  // Gate iron / opening / impassable rock — own passes.
       if (layoutCh === 'M' || layoutCh === 't') continue;  // L7 marble house / torch — own passes.
+      if (layoutCh === 'Y') continue;  // L8 Watcher statue — own pass below.
+      if (game.mode === 'shelob' && layoutCh === 'e') continue;  // L9 egg sac — own pass below.
       const isTomb = layoutCh === 'T';
       if (isTomb) {
         ctx.fillStyle = theme.tombShadow || '#3a2c1c';
@@ -7893,6 +9673,679 @@ function render() {
         ctx.fillRect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2);
         ctx.fillStyle = theme.wallShadow;
         ctx.fillRect(x * TILE + 2, y * TILE + TILE - 4, TILE - 4, 2);
+      }
+    }
+  }
+
+  // L10 The Tower (Cirith Ungol) — the watchtower interior. A dark basalt
+  // shaft lit red from within: mortared blocks hung with chains, weapon racks,
+  // armor, hanging meat, spider-webs and mounted bones; flagstone floors strewn
+  // with rubble, bones and old blood; mangy stray dogs scavenging the lower
+  // landings; iron faction-doors and arrow-slits in the walls; a parapet
+  // walkway over a black drop; the flaming barrel chute on the stair-fall; and
+  // Frodo's barred cell at the summit. Decor is deterministic (seeded per tile)
+  // so it never shimmers — only torch/ember glow flickers with time. Lembas and
+  // Ring pickups are painted last so they always read on top (this is also what
+  // fixes them not showing: tower mode had no render pass before).
+  if (game.mode === 'tower') {
+    const now = performance.now();
+    const T = theme;
+    const seedAt = (x, y) => (x * 73 + y * 131 + ((x * 7 + 3) ^ (y * 13))) >>> 0;
+    const X0 = (x) => x * TILE, Y0 = (y) => y * TILE;
+    const isWalk = (x, y) => x >= 0 && x < COLS && y >= 0 && y < ROWS && game.maze[y][x] === 0;
+    const inSet = (s, x, y) => s && s.has(`${x},${y}`);
+    const H = TILE / 2;
+
+    // ---- decor motif painters (X,Y = tile top-left) ----
+    const drawMortar = (X, Y) => {
+      ctx.fillStyle = T.wallMortar;
+      ctx.fillRect(X, Y + TILE - 1, TILE, 1);                 // course seam
+      ctx.fillRect(X + TILE - 1, Y, 1, TILE);
+      const off = ((Y / TILE) & 1) ? H : 0;                   // staggered vertical joint
+      ctx.fillRect(X + off, Y, 1, H);
+    };
+    const drawBrazier = (X, Y) => {
+      const fl = 0.6 + 0.4 * Math.sin(now / 180 + X);
+      ctx.fillStyle = T.iron;     ctx.fillRect(X + H - 4, Y + 14, 8, 4);
+      ctx.fillStyle = T.emberDim; ctx.fillRect(X + H - 5, Y + 8, 10, 7);
+      ctx.fillStyle = T.ember;    ctx.fillRect(X + H - 4, Y + 6, 8, 7);
+      ctx.fillStyle = `rgba(255,154,64,${fl})`; ctx.fillRect(X + H - 2, Y + 3, 4, 7);
+      ctx.fillStyle = `rgba(200,80,28,${0.18 * fl})`; ctx.fillRect(X - 2, Y - 2, TILE + 4, TILE + 4);
+    };
+    const drawChains = (X, Y) => {
+      ctx.fillStyle = T.iron;
+      const cx = X + 6 + (seedAt(X, Y) % 6);
+      for (let i = 0; i < TILE - 4; i += 5) { ctx.fillRect(cx, Y + i, 3, 3); ctx.fillRect(cx + 1, Y + i + 3, 1, 2); }
+      ctx.fillStyle = T.ironHi; ctx.fillRect(cx, Y + 1, 1, 1);
+    };
+    const drawMeat = (X, Y) => {
+      ctx.fillStyle = T.iron;      ctx.fillRect(X + H - 1, Y + 2, 2, 6);     // hook
+      ctx.fillStyle = T.bloodDark; ctx.fillRect(X + H - 5, Y + 7, 11, 12);
+      ctx.fillStyle = T.blood;     ctx.fillRect(X + H - 4, Y + 8, 9, 9);
+      ctx.fillStyle = '#7a1a1c';   ctx.fillRect(X + H - 2, Y + 10, 4, 3);    // marbled fat
+      ctx.fillStyle = T.bone;      ctx.fillRect(X + H - 1, Y + 16, 2, 3);    // bone end
+    };
+    const drawWeapons = (X, Y) => {
+      ctx.fillStyle = T.ironHi; ctx.fillRect(X + 5, Y + 4, 2, TILE - 10);    // blade
+      ctx.fillStyle = T.iron;   ctx.fillRect(X + TILE - 8, Y + 4, 2, TILE - 10);  // spear
+      ctx.fillStyle = T.wood;   ctx.fillRect(X + 3, Y + TILE - 8, 8, 2); ctx.fillRect(X + TILE - 11, Y + TILE - 8, 8, 2);
+      ctx.fillStyle = T.ironHi; ctx.fillRect(X + 5, Y + 3, 2, 2); ctx.fillRect(X + TILE - 8, Y + 3, 2, 2);
+    };
+    const drawArmor = (X, Y) => {                                            // orc helm
+      ctx.fillStyle = T.iron;   ctx.fillRect(X + H - 6, Y + 8, 12, 9); ctx.fillRect(X + H - 5, Y + 5, 10, 4);
+      ctx.fillStyle = T.ironHi; ctx.fillRect(X + H - 5, Y + 9, 10, 2);       // brow ridge
+      ctx.fillStyle = T.wallShadow; ctx.fillRect(X + H - 3, Y + 12, 2, 3); ctx.fillRect(X + H + 1, Y + 12, 2, 3);  // eye slits
+    };
+    const drawWeb = (X, Y) => {                                             // corner spider-web
+      ctx.fillStyle = T.web; ctx.globalAlpha = 0.5;
+      for (let r = 4; r < TILE; r += 5) { ctx.fillRect(X + 1, Y + r, r, 1); ctx.fillRect(X + r, Y + 1, 1, r); }
+      ctx.fillRect(X + 1, Y + 1, TILE - 2, 1);
+      for (let i = 2; i < TILE - 2; i += 3) ctx.fillRect(X + i, Y + i, 1, 1);
+      ctx.globalAlpha = 1;
+    };
+    const drawBones = (X, Y) => {                                           // mounted skull
+      ctx.fillStyle = T.bone; ctx.fillRect(X + H - 4, Y + 5, 9, 8); ctx.fillRect(X + H - 3, Y + 13, 7, 2);
+      ctx.fillStyle = T.wallShadow; ctx.fillRect(X + H - 2, Y + 7, 2, 3); ctx.fillRect(X + H + 1, Y + 7, 2, 3);
+      ctx.fillStyle = T.boneDark; ctx.fillRect(X + 3, Y + TILE - 7, TILE - 6, 2);
+    };
+    const drawRubbleWall = (X, Y) => {
+      const s = seedAt(X, Y);
+      ctx.fillStyle = T.wallShadow;
+      ctx.fillRect(X + 3 + (s % 6), Y + 5 + ((s >> 3) % 6), 5, 4);
+      ctx.fillRect(X + TILE - 10 - ((s >> 2) % 5), Y + TILE - 9 - ((s >> 4) % 5), 6, 4);
+      ctx.fillStyle = T.floorHi; ctx.fillRect(X + 6 + (s % 5), Y + 9, 2, 2);
+    };
+    const drawBanner = (X, Y) => {                                          // Saruman/Sauron banner w/ white hand
+      ctx.fillStyle = T.wood; ctx.fillRect(X + 3, Y + 2, TILE - 6, 2);      // hanging rail
+      ctx.fillStyle = '#14100f'; ctx.fillRect(X + 5, Y + 4, TILE - 10, TILE - 7);
+      ctx.fillStyle = '#d8d2c4';                                           // white hand
+      ctx.fillRect(X + H - 1, Y + 8, 2, 7);
+      ctx.fillRect(X + H - 4, Y + 9, 2, 4); ctx.fillRect(X + H + 2, Y + 9, 2, 4);
+      ctx.fillRect(X + H - 2, Y + 9, 1, 5); ctx.fillRect(X + H + 1, Y + 9, 1, 5);
+    };
+    const drawSkullSpikes = (X, Y) => {                                     // severed heads on iron spikes
+      ctx.fillStyle = T.iron;                                              // three spikes
+      for (const sx of [X + 4, X + H - 1, X + TILE - 7]) ctx.fillRect(sx, Y + 9, 2, TILE - 9);
+      for (const [sx, sy] of [[X + 2, Y + 5], [X + H - 4, Y + 2], [X + TILE - 10, Y + 6]]) {
+        ctx.fillStyle = T.bone;       ctx.fillRect(sx, sy, 7, 7); ctx.fillRect(sx + 1, sy + 7, 5, 2);  // skull + jaw
+        ctx.fillStyle = T.wallShadow; ctx.fillRect(sx + 1, sy + 2, 2, 3); ctx.fillRect(sx + 4, sy + 2, 2, 3);  // sockets
+        ctx.fillStyle = T.boneDark;   ctx.fillRect(sx + 3, sy + 5, 1, 2);
+      }
+    };
+    const drawShields = (X, Y) => {                                         // mounted orc shields
+      ctx.fillStyle = T.iron; ctx.fillRect(X + 3, Y + 5, 6, 9); ctx.fillRect(X + 4, Y + 4, 4, 11);
+      ctx.fillStyle = T.ironHi; ctx.fillRect(X + 5, Y + 8, 2, 2);
+      ctx.fillStyle = T.wood; ctx.fillRect(X + TILE - 10, Y + 7, 6, 9); ctx.fillRect(X + TILE - 9, Y + 6, 4, 11);
+      ctx.fillStyle = T.rust || '#6a4a2a'; ctx.fillRect(X + TILE - 8, Y + 10, 2, 2);
+    };
+    // pick a wall motif, biased by altitude band so floors feel distinct
+    const WALL_MOTIFS = [drawChains, drawMeat, drawWeapons, drawArmor, drawWeb, drawBones, drawBanner, drawSkullSpikes, drawShields];
+    const wallMotif = (X, Y, band) => WALL_MOTIFS[((seedAt(X, Y) >> 2) + band) % WALL_MOTIFS.length](X, Y);
+
+    // furniture / impassable objects ('='): one map tile, but rendered OVERSIZE
+    // and high-contrast (a dark outline behind + a bright highlight) so it pops
+    // off the screen as an obvious solid blockage. Pieces bleed several px past
+    // the tile edge. `box` paints an outlined, highlighted slab.
+    const box = (x, y, w, h, fill, hi) => {
+      ctx.fillStyle = T.wallShadow; ctx.fillRect(x - 1, y - 1, w + 2, h + 2);  // outline
+      ctx.fillStyle = fill;         ctx.fillRect(x, y, w, h);
+      if (hi) { ctx.fillStyle = hi; ctx.fillRect(x + 1, y + 1, w - 2, 2); }    // top highlight
+    };
+    const drawFurniture = (X, Y) => {
+      const s = seedAt(X, Y);
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(X - 3, Y + TILE - 5, TILE + 6, 6);  // contact shadow
+      switch (s % 6) {
+        case 0: {  // big crate stack — fills the tile, a second crate stacked above
+          box(X - 2, Y + 4, TILE + 4, TILE - 4, T.wood, T.woodHi);
+          ctx.fillStyle = T.wallShadow; ctx.fillRect(X - 2, Y + H + 2, TILE + 4, 2); ctx.fillRect(X + H - 1, Y + 4, 2, TILE - 4);
+          box(X + 2, Y - 8, TILE - 8, 16, T.wood, T.woodHi);                  // upper crate bleeds over the top
+          ctx.fillStyle = T.wallShadow; ctx.fillRect(X + 4, Y - 2, TILE - 12, 1);
+          break;
+        }
+        case 1: {  // heavy table / butcher's bench — wide top + thick legs
+          ctx.fillStyle = T.wood; ctx.fillRect(X + 3, Y + 14, 5, TILE - 12); ctx.fillRect(X + TILE - 8, Y + 14, 5, TILE - 12);  // legs
+          box(X - 3, Y + 6, TILE + 6, 9, T.wood, T.woodHi);                   // tabletop overhangs
+          ctx.fillStyle = T.blood; ctx.fillRect(X + 4, Y + 8, 9, 4);          // gore on the bench
+          ctx.fillStyle = T.ironHi; ctx.fillRect(X + TILE - 14, Y + 2, 3, 9); ctx.fillRect(X + TILE - 16, Y + 2, 7, 3);  // cleaver
+          break;
+        }
+        case 2: {  // big anvil on a stump
+          ctx.fillStyle = T.wood; box(X + 5, Y + TILE - 12, TILE - 10, 12, T.wood, T.woodHi);  // stump
+          box(X + 2, Y + 13, TILE - 4, 8, T.iron, T.ironHi);                  // anvil body
+          ctx.fillStyle = T.iron; ctx.fillRect(X - 2, Y + 9, 16, 6);          // horn bleeds left
+          ctx.fillStyle = T.wallShadow; ctx.fillRect(X - 2, Y + 14, 16, 1);
+          ctx.fillStyle = T.ironHi; ctx.fillRect(X + 2, Y + 10, 8, 1);
+          break;
+        }
+        case 3: {  // two tall barrels, full tile height + a bit over
+          for (const bx of [X - 1, X + H]) {
+            box(bx, Y - 3, H - 1, TILE + 3, T.wood, T.woodHi);
+            ctx.fillStyle = T.iron; ctx.fillRect(bx, Y + 2, H - 1, 2); ctx.fillRect(bx, Y + H, H - 1, 2); ctx.fillRect(bx, Y + TILE - 4, H - 1, 2);
+          }
+          break;
+        }
+        case 4: {  // weapon stand — tall spears/axes jutting above the tile
+          box(X - 2, Y + TILE - 9, TILE + 4, 9, T.wood, T.woodHi);            // base
+          for (const sx of [X + 3, X + 9, X + 15, X + 21, X + 27]) {
+            ctx.fillStyle = T.wood;   ctx.fillRect(sx, Y - 6, 2, TILE - 2);   // haft
+            ctx.fillStyle = T.ironHi; ctx.fillRect(sx - 1, Y - 9, 4, 5);      // spearhead bleeds up
+          }
+          break;
+        }
+        default: { // big iron-bound chest
+          box(X - 2, Y + 8, TILE + 4, TILE - 8, T.wood, null);
+          ctx.fillStyle = T.wallShadow; ctx.fillRect(X - 2, Y + 4, TILE + 4, 6);   // domed lid
+          ctx.fillStyle = T.wood;       ctx.fillRect(X - 1, Y + 5, TILE + 2, 4);
+          ctx.fillStyle = T.iron;       ctx.fillRect(X - 2, Y + 16, TILE + 4, 3); ctx.fillRect(X + 2, Y + 8, 3, TILE - 8); ctx.fillRect(X + TILE - 5, Y + 8, 3, TILE - 8);
+          ctx.fillStyle = T.ironHi;     ctx.fillRect(X + H - 2, Y + 15, 4, 5);     // lock
+        }
+      }
+    };
+
+    // ---- floor: flagstone seams + grime, scattered rubble / bone / blood ----
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        if (game.maze[y][x] !== 0) continue;
+        if (inSet(game.chasmTiles, x, y)) continue;            // void — drawn later
+        if (inSet(game.towerParapetTiles, x, y)) continue;     // parapet — own pass
+        if (inSet(game.towerStairTiles, x, y)) continue;       // stairs — own pass
+        if (inSet(game.towerDoorwayTiles, x, y)) continue;     // archway doorway — own pass
+        const X = X0(x), Y = Y0(y), s = seedAt(x, y);
+        ctx.fillStyle = T.floorGrime;
+        ctx.fillRect(X, Y + TILE - 1, TILE, 1); ctx.fillRect(X + TILE - 1, Y, 1, TILE);   // flagstone seam
+        if (s % 3 === 0) { ctx.fillStyle = T.floorGrime; ctx.fillRect(X + 3 + (s % 8), Y + 4 + ((s >> 3) % 8), 6, 4); }
+        if (s % 4 === 1) { ctx.fillStyle = T.floorHi; ctx.fillRect(X + 5 + (s % 6), Y + 6, 3, 2); }
+        if (s % 7 === 0) { ctx.fillStyle = T.stairMid; ctx.fillRect(X + 6 + (s % 6), Y + 14, 3, 3); ctx.fillRect(X + 10, Y + 17, 2, 2); }  // rubble
+        if (s % 11 === 2) { ctx.fillStyle = T.bloodDark; ctx.fillRect(X + 4, Y + 8 + (s % 6), 8, 5); ctx.fillStyle = T.blood; ctx.fillRect(X + 6, Y + 10, 4, 3); }  // old blood
+        if (s % 13 === 5) { ctx.fillStyle = T.bone; ctx.fillRect(X + 8, Y + 12, 6, 2); ctx.fillRect(X + 8, Y + 11, 2, 4); }  // bone fragment
+      }
+    }
+
+    // ---- walls: mortared basalt courses + hung decor on lane-facing blocks ----
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        if (game.maze[y][x] !== 1) continue;
+        if (inSet(game.cirithWatcherTiles, x, y)) continue;    // Watcher — own pass
+        if (inSet(game.towerDoorTiles, x, y)) continue;        // faction door — own pass
+        if (inSet(game.towerSlitTiles, x, y)) continue;        // slit — own pass
+        if (inSet(game.towerFurnitureTiles, x, y)) continue;   // furniture — own pass
+        const X = X0(x), Y = Y0(y);
+        drawMortar(X, Y);
+        if (!(isWalk(x - 1, y) || isWalk(x + 1, y) || isWalk(x, y - 1) || isWalk(x, y + 1))) continue;  // only lane-facing blocks
+        const s = seedAt(x, y);
+        if (y % 5 === 0 && s % 2 === 0) { drawBrazier(X, Y); continue; }     // regular torches → "lit from within"
+        if (s % 3 !== 0) { if (s % 6 === 1) drawRubbleWall(X, Y); continue; }  // mostly plain stone
+        wallMotif(X, Y, (y / 11) | 0);                                       // motif set shifts per floor band
+      }
+    }
+
+    // ---- furniture / impassable objects: clearly-solid in-room blockages ----
+    if (game.towerFurnitureTiles) {
+      for (const key of game.towerFurnitureTiles) {
+        const [x, y] = key.split(',').map(Number);
+        drawFurniture(X0(x), Y0(y));
+      }
+    }
+
+    // ---- archway doorways between rooms (1-3 wide) — distinct from the
+    // ground-floor faction doors and from the stair-fall's stone steps ----
+    if (game.towerDoorwayTiles) {
+      for (const key of game.towerDoorwayTiles) {
+        const [x, y] = key.split(',').map(Number);
+        const X = X0(x), Y = Y0(y);
+        ctx.fillStyle = '#000'; ctx.fillRect(X, Y, TILE, TILE);             // dark passage
+        ctx.fillStyle = T.stairMid;                                        // worn threshold underfoot
+        ctx.fillRect(X + 1, Y + TILE - 6, TILE - 2, 6);
+        ctx.fillStyle = T.wallShadow;                                      // arch jambs (only where a wall abuts)
+        if (!inSet(game.towerDoorwayTiles, x - 1, y) && !isWalk(x - 1, y)) ctx.fillRect(X, Y, 3, TILE);
+        if (!inSet(game.towerDoorwayTiles, x + 1, y) && !isWalk(x + 1, y)) ctx.fillRect(X + TILE - 3, Y, 3, TILE);
+        ctx.fillStyle = T.stairHi; ctx.fillRect(X, Y, TILE, 3);            // stone lintel above
+        ctx.fillStyle = T.wallMortar; ctx.fillRect(X, Y + 3, TILE, 1);
+      }
+    }
+
+    // ---- stairs: worn stone steps ----
+    if (game.towerStairTiles) {
+      for (const key of game.towerStairTiles) {
+        const [x, y] = key.split(',').map(Number);
+        const X = X0(x), Y = Y0(y);
+        ctx.fillStyle = T.stairDark; ctx.fillRect(X, Y, TILE, TILE);
+        ctx.fillStyle = T.stairMid;  ctx.fillRect(X + 2, Y + 2, TILE - 4, TILE - 4);
+        ctx.fillStyle = T.stairHi;   ctx.fillRect(X + 3, Y + 5, TILE - 6, 2); ctx.fillRect(X + 3, Y + 12, TILE - 6, 2);
+        ctx.fillStyle = T.stairDark; ctx.fillRect(X + 3, Y + 9, TILE - 6, 2); ctx.fillRect(X + 3, Y + 16, TILE - 6, 2);
+      }
+    }
+
+    // ---- parapet: switchback stone STAIRCASE over the drop. Each tread reads
+    // as a step (bright nosing on the up-side, shadowed riser on the down-side),
+    // with a broken iron rail on whichever edges hang over the void. ----
+    if (game.towerParapetTiles) {
+      for (const key of game.towerParapetTiles) {
+        const [x, y] = key.split(',').map(Number);
+        const X = X0(x), Y = Y0(y);
+        const stepUp = inSet(game.towerParapetTiles, x, y - 1) || inSet(game.towerDoorwayTiles, x, y - 1);
+        ctx.fillStyle = T.stairDark; ctx.fillRect(X, Y, TILE, TILE);
+        ctx.fillStyle = T.stairMid;  ctx.fillRect(X + 1, Y + 3, TILE - 2, TILE - 5);   // tread
+        ctx.fillStyle = T.stairHi;   ctx.fillRect(X + 1, Y + 3, TILE - 2, 2);          // bright nosing (up-side)
+        ctx.fillStyle = T.wallShadow; ctx.fillRect(X + 1, Y + TILE - 3, TILE - 2, 2);  // riser shadow (down-side)
+        if (stepUp) { ctx.fillStyle = T.stairHi; ctx.fillRect(X + 2, Y, TILE - 4, 2); } // connects to the step above
+        ctx.fillStyle = T.iron;                                                        // broken rail over the void
+        if (inSet(game.chasmTiles, x - 1, y)) { ctx.fillRect(X, Y + 1, 2, TILE - 2); ctx.fillRect(X, Y + 1, 2, 2); }
+        if (inSet(game.chasmTiles, x + 1, y)) { ctx.fillRect(X + TILE - 2, Y + 1, 2, TILE - 2); ctx.fillRect(X + TILE - 2, Y + 1, 2, 2); }
+        if (inSet(game.chasmTiles, x, y - 1)) ctx.fillRect(X + 2, Y, TILE - 4, 2);
+        if (inSet(game.chasmTiles, x, y + 1)) ctx.fillRect(X + 2, Y + TILE - 2, TILE - 4, 2);
+      }
+    }
+
+    // ---- spawn doors: real iron-banded doors set in the side walls that slide
+    // OPEN to disgorge a fighter (no blinking — the leaf physically slides back,
+    // revealing a torchlit opening, then eases shut). Tinted by faction. ----
+    if (game.towerDoors) {
+      for (const d of game.towerDoors) {
+        const X = X0(d.x), Y = Y0(d.row);
+        // open amount: creaks open before a spawn, stays open briefly after one.
+        const lead = d.spawnAt - now;
+        let open = (lead > 0 && lead <= TOWER_TELEGRAPH_MS) ? 1 - lead / TOWER_TELEGRAPH_MS : 0;
+        const since = now - d.lastSpawnAt;
+        if (since >= 0 && since < TOWER_DOOR_OPEN_MS) open = Math.max(open, 1 - since / TOWER_DOOR_OPEN_MS);
+        const tint = d.faction === 'orc' ? '60,128,52' : '170,168,156';   // faction sigil colour
+        // stone doorframe + arch
+        ctx.fillStyle = T.wallShadow; ctx.fillRect(X, Y - 1, TILE, TILE + 2);
+        ctx.fillStyle = T.stairHi;    ctx.fillRect(X + 1, Y, TILE - 2, 2);            // lintel
+        // dark opening with a steady (non-pulsing) torch glow behind the door
+        ctx.fillStyle = '#000';                ctx.fillRect(X + 2, Y + 2, TILE - 4, TILE - 4);
+        ctx.fillStyle = 'rgba(196,80,28,0.55)'; ctx.fillRect(X + 3, Y + 6, TILE - 6, TILE - 10);
+        ctx.fillStyle = 'rgba(255,150,70,0.45)'; ctx.fillRect(X + 5, Y + 9, TILE - 10, TILE - 16);
+        // the sliding door leaf — covers (1-open) of the gap, slid toward the wall edge
+        const inner = TILE - 4, leafW = Math.max(0, Math.round(inner * (1 - open)));
+        if (leafW > 0) {
+          const leafX = d.side === 'L' ? X + 2 + (inner - leafW) : X + 2;   // slides toward the outer wall
+          ctx.fillStyle = T.wood;    ctx.fillRect(leafX, Y + 2, leafW, TILE - 4);
+          ctx.fillStyle = T.woodHi;  ctx.fillRect(leafX, Y + 3, leafW, 2);
+          ctx.fillStyle = T.iron;    ctx.fillRect(leafX, Y + 8, leafW, 2); ctx.fillRect(leafX, Y + TILE - 9, leafW, 2);  // iron bands
+          ctx.fillStyle = `rgb(${tint})`; ctx.fillRect(leafX + (leafW >> 1) - 1, Y + TILE / 2 - 2, 3, 4);                // faction mark
+        }
+      }
+    }
+
+    // ---- arrow-slits / murder-holes: vertical slit + cross, faint light ----
+    if (game.towerSlitTiles) {
+      for (const key of game.towerSlitTiles) {
+        const [x, y] = key.split(',').map(Number);
+        const X = X0(x), Y = Y0(y);
+        drawMortar(X, Y);
+        const gl = 0.4 + 0.3 * Math.sin(now / 220 + x);
+        ctx.fillStyle = T.wallShadow; ctx.fillRect(X + H - 2, Y + 4, 4, TILE - 8);
+        ctx.fillStyle = `rgba(255,200,120,${gl})`; ctx.fillRect(X + H - 1, Y + 6, 2, TILE - 12);
+        ctx.fillStyle = T.wallShadow; ctx.fillRect(X + 4, Y + H - 1, TILE - 8, 3);
+      }
+    }
+
+    // ---- barrel chute: a flaming pitch-barrel cresting the stair ----
+    if (game.towerBarrelChuteTiles) {
+      for (const key of game.towerBarrelChuteTiles) {
+        const [x, y] = key.split(',').map(Number);
+        const X = X0(x), Y = Y0(y);
+        ctx.fillStyle = T.wood;   ctx.fillRect(X + 4, Y + 6, TILE - 8, TILE - 10);
+        ctx.fillStyle = T.woodHi; ctx.fillRect(X + 6, Y + 8, TILE - 12, TILE - 14);
+        ctx.fillStyle = T.iron;   ctx.fillRect(X + 4, Y + 9, TILE - 8, 2); ctx.fillRect(X + 4, Y + TILE - 7, TILE - 8, 2);
+        const fl = 0.6 + 0.4 * Math.sin(now / 150 + x);
+        ctx.fillStyle = `rgba(255,154,64,${fl})`; ctx.fillRect(X + H - 3, Y + 2, 6, 6);
+        ctx.fillStyle = `rgba(200,80,28,${0.2 * fl})`; ctx.fillRect(X - 2, Y - 2, TILE + 4, TILE + 4);
+      }
+    }
+
+    // ---- mangy stray dogs scavenging the lower landings ----
+    for (const [x, y] of [[3, 97], [14, 92], [5, 85], [12, 80], [3, 73]]) {
+      if (!isWalk(x, y)) continue;
+      const X = X0(x), Y = Y0(y);
+      const tw = (Math.sin(now / 400 + x) > 0.6) ? 1 : 0;     // occasional tail twitch
+      ctx.fillStyle = T.dogFur;
+      ctx.fillRect(X + 4, Y + 12, 12, 6); ctx.fillRect(X + 13, Y + 9, 4, 5); ctx.fillRect(X + 2, Y + 11, 3, 2 + tw);
+      ctx.fillStyle = T.dogFurHi; ctx.fillRect(X + 5, Y + 13, 9, 2);
+      ctx.fillStyle = T.dogFur;   ctx.fillRect(X + 5, Y + 17, 2, 3); ctx.fillRect(X + 12, Y + 17, 2, 3);
+      ctx.fillStyle = T.ember;    ctx.fillRect(X + 15, Y + 11, 1, 1);  // eye glint
+    }
+
+    // ---- Frodo's barred cell at the summit (the ascent goal beacon) ----
+    if (game.goalTiles) {
+      for (const key of game.goalTiles) {
+        const [x, y] = key.split(',').map(Number);
+        const X = X0(x), Y = Y0(y);
+        const gl = 0.5 + 0.3 * Math.sin(now / 300);
+        ctx.fillStyle = '#000'; ctx.fillRect(X + 2, Y + 2, TILE - 4, TILE - 4);
+        ctx.fillStyle = '#caa06a'; ctx.fillRect(X + H - 3, Y + 9, 6, 7);     // Frodo huddled
+        ctx.fillStyle = '#e8c8a0'; ctx.fillRect(X + H - 2, Y + 7, 4, 3);
+        ctx.fillStyle = T.iron;
+        for (let bx = X + 4; bx < X + TILE - 3; bx += 5) ctx.fillRect(bx, Y + 2, 2, TILE - 4);  // bars
+        ctx.fillRect(X + 2, Y + 2, TILE - 4, 2);
+        ctx.fillStyle = `rgba(232,192,96,${0.25 * gl + 0.1})`; ctx.fillRect(X - 3, Y - 3, TILE + 6, TILE + 6);  // beacon
+      }
+    }
+
+    // ---- lembas (bonus points) + Ring power-ups, painted on top ----
+    if (game.towerLembas) {
+      const pulse = 0.7 + 0.3 * Math.sin(now / 250);
+      for (const key of game.towerLembas.keys()) {
+        const [x, y] = key.split(',').map(Number);
+        ctx.globalAlpha = pulse; ctx.drawImage(SPRITES.lembas, X0(x), Y0(y)); ctx.globalAlpha = 1;
+      }
+    }
+    if (game.towerRings) {
+      const pulse = 0.6 + 0.4 * Math.sin(now / 200);
+      for (const key of game.towerRings) {
+        const [x, y] = key.split(',').map(Number);
+        const X = X0(x), Y = Y0(y);
+        ctx.fillStyle = `rgba(232,200,96,${0.3 * pulse})`; ctx.fillRect(X - 2, Y - 2, TILE + 4, TILE + 4);  // gold glow
+        ctx.globalAlpha = 0.85 + 0.15 * pulse; ctx.drawImage(SPRITES.ring, X, Y); ctx.globalAlpha = 1;
+      }
+    }
+
+    // (Door telegraph is now the sliding-open animation in the door pass above.)
+
+    // ---- faction marchers: Morgul orcs vs tower Uruk-hai, and duel clash sparks ----
+    if (game.towerMarchers) {
+      for (const m of game.towerMarchers) {
+        const sx = Math.round(m.px - TILE / 2), sy = Math.round(m.py - TILE / 2);
+        const jx = m.state === 'duel' ? ((Math.sin(now / 35 + m.id * 2) * 2) | 0) : 0;  // shudder while locked
+        if (m.state === 'dying') ctx.globalAlpha = Math.max(0, (m.fadeUntil - now) / TOWER_FADE_MS);
+        const spr = m.faction === 'uruk' ? (SPRITES.uruk || SPRITES.orc) : (SPRITES.orc);
+        ctx.drawImage(spr, sx + jx, sy);
+        ctx.globalAlpha = 1;
+        // Hunter '!' alert — a red exclamation bobbing over any marcher that
+        // has broken off to chase Sam. Flashes brighter for the first ~0.4 s
+        // after acquisition so the break-off reads instantly.
+        if (m.state === 'hunt') {
+          const bob = Math.sin(now / 120 + m.id) * 2;
+          const fresh = now - (m.alertMs || 0) < 400;
+          ctx.globalAlpha = fresh ? (0.6 + 0.4 * Math.sin(now / 50)) : 0.95;
+          ctx.font = 'bold 18px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#000';
+          ctx.fillText('!', m.px + 1, sy - 4 + bob + 1);
+          ctx.fillStyle = '#ff3030';
+          ctx.fillText('!', m.px, sy - 4 + bob);
+          ctx.globalAlpha = 1;
+          ctx.textAlign = 'left';
+        }
+      }
+      // clash sparks at the midpoint of each locked pair (drawn once per pair)
+      for (const m of game.towerMarchers) {
+        if (m.state !== 'duel' || !m.foe || m.id >= m.foe.id) continue;
+        const mx = (m.px + m.foe.px) / 2, my = (m.py + m.foe.py) / 2;
+        for (let k = 0; k < 5; k++) {
+          const a = now / 55 + k * 1.7, r = 3 + ((now / 45 + k * 6) % 9);
+          ctx.fillStyle = (k & 1) ? '#ffe080' : '#ffffff';
+          ctx.fillRect(Math.round(mx + Math.cos(a) * r), Math.round(my + Math.sin(a) * r), 2, 2);
+        }
+      }
+    }
+  }
+
+  // L9 Shelob's Lair — basic tile renders. Fully lit for now; fog-of-war
+  // (next implementation step) will black-out everything outside Frodo's
+  // visibility radius. Paints decorative lichen flecks on cave walls, then
+  // webs, egg sacs, torch pickups, the Phial, Shelob's anchor footprint
+  // (encounter 1), and the daylight goal slit.
+  if (game.mode === 'shelob') {
+    // Phosphor lichen flecks scattered on a subset of cave walls — gives the
+    // dark cavern a sense of depth even in fog. Deterministic per-tile.
+    ctx.fillStyle = theme.wallLichenLit;
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        if (game.maze[y][x] !== 1) continue;
+        const layoutCh = game.layout ? game.layout[y]?.[x] : null;
+        if (layoutCh !== '#') continue;
+        const seed = (x * 73 + y * 131) >>> 0;
+        if ((seed % 7) !== 0) continue;  // ~14% of walls get a fleck
+        const fx = x * TILE + 3 + (seed % 18);
+        const fy = y * TILE + 3 + ((seed >> 3) % 16);
+        ctx.fillRect(fx, fy, 2, 2);
+        ctx.fillRect(fx + 3, fy + 4, 1, 1);
+      }
+    }
+
+    // Web tiles — pale silver strand pattern over the floor. Two crossed
+    // diagonals + a faint outline so it reads as silk webbing.
+    if (game.shelobWebTiles) {
+      for (const key of game.shelobWebTiles) {
+        const [x, y] = key.split(',').map(Number);
+        const px = x * TILE, py = y * TILE;
+        ctx.fillStyle = theme.webDim;
+        ctx.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
+        ctx.fillStyle = theme.webLit;
+        // Diagonal strands — manual line via small rects to match the pixel
+        // aesthetic of the rest of the renderer.
+        for (let i = 1; i < TILE - 1; i++) {
+          ctx.fillRect(px + i, py + i, 1, 1);
+          ctx.fillRect(px + i, py + (TILE - 1 - i), 1, 1);
+        }
+        // Cross strands.
+        ctx.fillRect(px + TILE / 2 | 0, py + 2, 1, TILE - 4);
+        ctx.fillRect(px + 2, py + (TILE / 2 | 0), TILE - 4, 1);
+      }
+    }
+
+    // Egg sacs — impassable pale-green growths. Skip if the tile got pruned
+    // as unreachable (set already excludes those).
+    if (game.shelobEggSacTiles) {
+      for (const key of game.shelobEggSacTiles) {
+        const [x, y] = key.split(',').map(Number);
+        const px = x * TILE, py = y * TILE;
+        ctx.fillStyle = theme.eggSacDark;
+        ctx.fillRect(px, py, TILE, TILE);
+        ctx.fillStyle = theme.eggSacMid;
+        // Bulbous oval body.
+        ctx.fillRect(px + 3, py + 4, TILE - 6, TILE - 8);
+        ctx.fillRect(px + 4, py + 3, TILE - 8, TILE - 6);
+        ctx.fillStyle = theme.eggSacHi;
+        // Highlight nubs that hint at clustered eggs inside.
+        ctx.fillRect(px + 6, py + 6, 2, 2);
+        ctx.fillRect(px + 10, py + 9, 2, 2);
+        ctx.fillRect(px + 14, py + 7, 2, 2);
+      }
+    }
+
+    // Lembas dropped by burst egg sacs — only rendered within Frodo's lit
+    // ring (they share the maze's dark-aesthetic fog rules with the spiders).
+    if (game.shelobLembas && game.shelobLembas.size > 0) {
+      const torchActive = performance.now() < game.shelobTorchUntil;
+      const litR =
+        (game.shelobVisibilityRadius || 3) +
+        (torchActive ? 2 : 0) +
+        (game.shelobPhialInvoked ? 3 : 0);
+      const fx = game.player.tx, fy = game.player.ty;
+      const pulse = 0.7 + 0.3 * Math.sin(performance.now() / 250);
+      for (const key of game.shelobLembas.keys()) {
+        const [x, y] = key.split(',').map(Number);
+        if (Math.sqrt((x - fx) ** 2 + (y - fy) ** 2) > litR + 1) continue;
+        ctx.globalAlpha = pulse;
+        ctx.drawImage(SPRITES.lembas, x * TILE, y * TILE);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    // Torch pickups — small wall-sconce flame on a stub of wood. Walkable.
+    if (game.shelobTorchPickupTiles) {
+      for (const key of game.shelobTorchPickupTiles) {
+        const [x, y] = key.split(',').map(Number);
+        const px = x * TILE, py = y * TILE;
+        ctx.fillStyle = theme.torchHandle;
+        ctx.fillRect(px + (TILE / 2 | 0) - 1, py + TILE - 9, 3, 8);
+        ctx.fillStyle = theme.torchFlame;
+        ctx.fillRect(px + (TILE / 2 | 0) - 2, py + 4, 5, 6);
+        ctx.fillStyle = '#fff0a0';
+        ctx.fillRect(px + (TILE / 2 | 0) - 1, py + 6, 3, 3);
+      }
+    }
+
+    // Phial of Galadriel — Eärendil's star. Bright white-blue jewel that
+    // reads even at the edge of the lit radius. Single tile.
+    if (game.shelobPhialTile && !game.shelobPhialCollected) {
+      const px = game.shelobPhialTile.x * TILE;
+      const py = game.shelobPhialTile.y * TILE;
+      ctx.fillStyle = theme.phialDark;
+      ctx.fillRect(px + 4, py + 4, TILE - 8, TILE - 8);
+      ctx.fillStyle = theme.phialMid;
+      ctx.fillRect(px + 6, py + 6, TILE - 12, TILE - 12);
+      ctx.fillStyle = theme.phialHi;
+      ctx.fillRect(px + (TILE / 2 | 0) - 1, py + (TILE / 2 | 0) - 1, 3, 3);
+      // Soft radial glow — four cardinal pixel rays.
+      const cx = px + (TILE / 2 | 0), cy = py + (TILE / 2 | 0);
+      ctx.fillRect(cx, py + 2, 1, 2);
+      ctx.fillRect(cx, py + TILE - 4, 1, 2);
+      ctx.fillRect(px + 2, cy, 2, 1);
+      ctx.fillRect(px + TILE - 4, cy, 2, 1);
+    }
+
+    // Hide pockets ('h') — subtly recessed alcoves the player can duck into
+    // during Shelob's sweep. Slightly darker base than normal floor with a
+    // thin archway-shoulder shadow on the corridor-facing edge, plus a faint
+    // edge highlight so the alcove silhouette reads. (When fog-of-war lands,
+    // these will also get a gentle brightness boost at the radius edge so the
+    // player can spot them before the sweep telegraph.)
+    if (game.shelobHidePocketTiles) {
+      for (const key of game.shelobHidePocketTiles) {
+        const [x, y] = key.split(',').map(Number);
+        const px = x * TILE, py = y * TILE;
+        // Recessed darker base over the floor tint.
+        ctx.fillStyle = '#0a0a10';
+        ctx.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
+        ctx.fillStyle = '#1a1820';
+        ctx.fillRect(px + 3, py + 3, TILE - 6, TILE - 6);
+        // Archway shoulders — thin shadow on the side facing the corridor.
+        // Corridor is at row 20; pockets at row 18 (north) face DOWN, pockets
+        // at row 22 (south) face UP.
+        ctx.fillStyle = '#020205';
+        if (y === 18) {
+          // North pocket — shoulder on bottom edge (faces corridor below).
+          ctx.fillRect(px + 1, py + TILE - 3, TILE - 2, 2);
+        } else if (y === 22) {
+          // South pocket — shoulder on top edge (faces corridor above).
+          ctx.fillRect(px + 1, py + 1, TILE - 2, 2);
+        }
+        // Faint inner-corner highlights so the alcove reads as carved stone.
+        ctx.fillStyle = '#3a3848';
+        ctx.fillRect(px + 4, py + 4, 2, 1);
+        ctx.fillRect(px + TILE - 6, py + TILE - 5, 2, 1);
+      }
+    }
+
+    // Goal — daylight slit. Warm gold glow that should be visible from a
+    // few tiles out even before the fog-of-war pass lands.
+    if (game.goalTiles) {
+      for (const key of game.goalTiles) {
+        const [x, y] = key.split(',').map(Number);
+        const px = x * TILE, py = y * TILE;
+        ctx.fillStyle = theme.goalGlow;
+        ctx.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(px + (TILE / 2 | 0) - 1, py + 4, 3, TILE - 8);
+      }
+    }
+
+    // ----- Fog-of-war mask -----
+    // Paint near-black over every tile outside Frodo's effective light
+    // radius. Soft falloff over the last tile so the edge "breathes" rather
+    // than reading as a hard disc. Radius = base + torch (+2) + Phial (+3).
+    // Walls outside the radius still get a faint phosphor wash so the player
+    // can sense geometry without seeing entities or pickups.
+    {
+      const now = performance.now();
+      const torchActive = now < game.shelobTorchUntil;
+      const baseR = game.shelobVisibilityRadius || 3;
+      const breath = 0.05 * Math.sin(now / 480);
+      const radius =
+        baseR + (torchActive ? 2 : 0) + (game.shelobPhialInvoked ? 3 : 0) + breath;
+
+      // Frodo's tile-center (pixel space).
+      const fcx = game.player.x;
+      const fcy = game.player.y;
+
+      // Distance (in tiles) at which the goal's halo punches through the fog,
+      // and the threshold at which hide pockets become faintly visible.
+      const goalHaloR = radius + 2.5;   // beacon visible from ~5 tiles when radius=3
+      const pocketEdgeR = radius + 1.2;
+
+      ctx.save();
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          const tcx = x * TILE + TILE / 2;
+          const tcy = y * TILE + TILE / 2;
+          const dTiles = Math.sqrt((tcx - fcx) ** 2 + (tcy - fcy) ** 2) / TILE;
+          if (dTiles <= radius - 1) continue;            // fully lit
+          let alpha;
+          if (dTiles <= radius) {
+            // Soft falloff band: 0 at (r-1) → 0.92 at (r).
+            alpha = 0.92 * (dTiles - (radius - 1));
+          } else {
+            alpha = 0.94;                                 // near-black (leaves wall flecks visible)
+          }
+          // Goal halo punches through within goalHaloR.
+          if (game.goalTiles && game.goalTiles.has(`${x},${y}`) && dTiles <= goalHaloR) {
+            const t = Math.max(0, (goalHaloR - dTiles) / (goalHaloR - radius + 0.01));
+            alpha = Math.min(alpha, 0.85 * (1 - t));
+          }
+          // Hide pockets get a subtle reveal at the edge so the player spots them just before they're fully lit.
+          if (game.shelobHidePocketTiles && game.shelobHidePocketTiles.has(`${x},${y}`) &&
+              dTiles <= pocketEdgeR) {
+            alpha *= 0.8;
+          }
+          // Walls outside the radius stay slightly less dark so the cavern
+          // geometry hints through (phosphor lichen wash).
+          if (game.maze[y][x] === 1 && dTiles > radius) alpha = Math.min(alpha, 0.86);
+          ctx.fillStyle = `rgba(2, 2, 6, ${alpha.toFixed(3)})`;
+          ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+        }
+      }
+      ctx.restore();
+
+      // Phial invoke white flash — full-viewport overlay, 0.4 s.
+      if (now < game.shelobPhialFlashUntil) {
+        const tFlash = (game.shelobPhialFlashUntil - now) / 400;
+        ctx.fillStyle = `rgba(255, 255, 255, ${(tFlash * 0.85).toFixed(3)})`;
+        ctx.fillRect(0, 0, COLS * TILE, ROWS * TILE);
+      }
+
+      // Fading Eärendil text above Frodo for ~2 s after invoke.
+      if (game.shelobPhialInvokeMs > 0 && now - game.shelobPhialInvokeMs < 2000) {
+        const tText = 1 - (now - game.shelobPhialInvokeMs) / 2000;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, tText);
+        ctx.font = 'bold 14px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.fillStyle = '#000';
+        ctx.fillText('Aiya Eärendil Elenion Ancalima!', game.player.x + 1, game.player.y - 22 + 1);
+        ctx.fillStyle = '#fff8e0';
+        ctx.fillText('Aiya Eärendil Elenion Ancalima!', game.player.x, game.player.y - 22);
+        ctx.restore();
+      }
+
+      // STUCK struggle counter — floats above Frodo while locked in a web.
+      if (game.shelobStuck) {
+        ctx.save();
+        ctx.font = 'bold 22px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.fillStyle = '#000';
+        ctx.fillText(String(game.shelobStuckCount), game.player.x + 2, game.player.y - 22 + 2);
+        ctx.fillStyle = '#ffd870';
+        ctx.fillText(String(game.shelobStuckCount), game.player.x, game.player.y - 22);
+        ctx.restore();
+      }
+      // Gollum-wrestle counter — same style, red so it reads as a different
+      // beat than the gold web-stuck mash.
+      if (game.shelobWrestle) {
+        ctx.save();
+        ctx.font = 'bold 22px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.fillStyle = '#000';
+        ctx.fillText(String(game.shelobWrestleCount), game.player.x + 2, game.player.y - 22 + 2);
+        ctx.fillStyle = '#ff6850';
+        ctx.fillText(String(game.shelobWrestleCount), game.player.x, game.player.y - 22);
+        ctx.restore();
       }
     }
   }
@@ -7972,6 +10425,62 @@ function render() {
       ctx.beginPath();
       ctx.ellipse(fx, fy - fh / 2 + 2, fw - 4, fh - 6, 0, 0, Math.PI * 2);
       ctx.fill();
+    }
+  }
+
+  // L8 — Watchers of Cirith Ungol. Squat, ugly statues flanking the gate.
+  // Hunched body, oversized leering head, eyes glowing red, and a long
+  // tongue lolling out. Deterministic per-tile mirror so the two statues
+  // face one another across the gate.
+  if (game.cirithWatcherTiles) {
+    for (const key of game.cirithWatcherTiles) {
+      const [x, y] = key.split(',').map(Number);
+      const px = x * TILE, py = y * TILE;
+      // Face inward: if statue sits left of center, it faces right (+1);
+      // if right of center, it faces left (-1).
+      const facing = x < COLS / 2 ? 1 : -1;
+      const cx = px + TILE / 2;
+      // Shadow base / plinth.
+      ctx.fillStyle = '#080608';
+      ctx.fillRect(px, py + TILE - 6, TILE, 6);
+      // Body — squat hunched torso, dark basalt.
+      ctx.fillStyle = '#1a1418';
+      ctx.fillRect(px + 4, py + 12, TILE - 8, TILE - 18);
+      ctx.fillStyle = '#2a2026';
+      ctx.fillRect(px + 6, py + 14, TILE - 12, TILE - 22);
+      // Hunched shoulders — lumpy outline.
+      ctx.fillStyle = '#1a1418';
+      ctx.fillRect(px + 2, py + 10, 6, 6);
+      ctx.fillRect(px + TILE - 8, py + 10, 6, 6);
+      // Oversized leering head.
+      ctx.fillStyle = '#241a20';
+      ctx.fillRect(px + 5, py + 2, TILE - 10, 12);
+      ctx.fillStyle = '#382a30';
+      ctx.fillRect(px + 7, py + 3, TILE - 14, 8);
+      // Brow ridge — heavy shadow over eyes.
+      ctx.fillStyle = '#0a0608';
+      ctx.fillRect(px + 6, py + 5, TILE - 12, 2);
+      // Eyes — glowing red, two slits.
+      ctx.fillStyle = '#c81818';
+      ctx.fillRect(px + 8, py + 7, 2, 2);
+      ctx.fillRect(px + TILE - 10, py + 7, 2, 2);
+      ctx.fillStyle = '#ff5028';
+      ctx.fillRect(px + 8, py + 7, 1, 1);
+      ctx.fillRect(px + TILE - 10, py + 7, 1, 1);
+      // Gaping mouth — black slit across the lower face.
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(px + 7, py + 11, TILE - 14, 2);
+      // Tongue — long red strip drooping out to the side it faces.
+      const tongueStartX = facing > 0 ? cx : cx - 1;
+      ctx.fillStyle = '#8a1018';
+      // Horizontal extension out of the mouth.
+      ctx.fillRect(tongueStartX, py + 11, 5 * facing, 2);
+      // Drooping tip below the mouth line.
+      const tipX = tongueStartX + 4 * facing;
+      ctx.fillRect(tipX, py + 12, 2 * facing, 4);
+      // Bright tongue highlight.
+      ctx.fillStyle = '#c83048';
+      ctx.fillRect(tongueStartX, py + 11, 4 * facing, 1);
     }
   }
 
@@ -8330,19 +10839,164 @@ function render() {
   }
 
   // Chasm tiles — deep cold-blue abyss in Khazad-dûm; the forest theme
-  // recolours these as river water (boat-adjacent tiles on L3).
+  // recolours these as river water (boat-adjacent tiles on L3). In cirith
+  // mode, each tile picks one of several Mordor-toned base palettes so the
+  // void doesn't read as a flat repeating fill — it shifts subtly between
+  // dark blue, near-black, and slate-grey.
   if (game.chasmTiles) {
     const chasmDark = theme.chasmDark || '#04081a';
     const chasmMid = theme.chasmMid || '#0a1638';
     const chasmLight = theme.chasmLight || '#142a5a';
+    // Cirith-only varied palettes (5 swatches). Picked deterministically by
+    // tile coords so neighboring tiles read as distinct rock outcrops.
+    const cirithPalettes = game.mode === 'cirith' ? [
+      ['#02040a', '#08101c', '#1a2238'],  // base dark
+      ['#06080e', '#12141c', '#22262e'],  // slate grey
+      ['#000004', '#04060e', '#10141e'],  // near black
+      ['#040614', '#0c1424', '#1c2a44'],  // deeper blue
+      ['#08090a', '#161618', '#2a2a2c'],  // ashen grey
+    ] : null;
     for (const key of game.chasmTiles) {
       const [x, y] = key.split(',').map(Number);
-      ctx.fillStyle = chasmDark;
+      let cDark = chasmDark, cMid = chasmMid, cHi = chasmLight;
+      if (cirithPalettes) {
+        const pick = ((x * 73 + y * 131) >>> 0) % cirithPalettes.length;
+        [cDark, cMid, cHi] = cirithPalettes[pick];
+      }
+      ctx.fillStyle = cDark;
       ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
-      ctx.fillStyle = chasmMid;
+      ctx.fillStyle = cMid;
       ctx.fillRect(x * TILE + 2, y * TILE + 2, TILE - 4, TILE - 4);
-      ctx.fillStyle = chasmLight;
+      ctx.fillStyle = cHi;
       ctx.fillRect(x * TILE + 6, y * TILE + 6, TILE - 12, TILE - 12);
+    }
+  }
+
+  // L8 — Mordor mountain peaks over void tiles. Each chasm tile gets a
+  // procedural jagged silhouette so the abyss reads as sharp rock, not flat
+  // water. Pattern is deterministic per-tile (x*7+y*13) so it doesn't shimmer.
+  if (game.mode === 'cirith' && game.chasmTiles) {
+    const pDark = theme.peakDark || '#000000';
+    const pMid  = theme.peakMid  || '#0a0a14';
+    for (const key of game.chasmTiles) {
+      const [x, y] = key.split(',').map(Number);
+      const px2 = x * TILE, py2 = y * TILE;
+      const seed = (x * 73 + y * 131) % 5;
+      // Two overlapping mountain peaks per tile — back range darker, front range
+      // mid. Heights vary by seed so neighboring tiles read as a continuous
+      // jagged ridge.
+      const h1 = 16 + (seed * 3);
+      const h2 = 22 + ((seed * 5) % 9);
+      ctx.fillStyle = pMid;
+      ctx.beginPath();
+      ctx.moveTo(px2,            py2 + TILE);
+      ctx.lineTo(px2 + 6,        py2 + TILE - h1);
+      ctx.lineTo(px2 + 12,       py2 + TILE - h1 + 6);
+      ctx.lineTo(px2 + 18,       py2 + TILE - h1 - 2);
+      ctx.lineTo(px2 + 26,       py2 + TILE - h1 + 4);
+      ctx.lineTo(px2 + TILE,     py2 + TILE - h1 + 2);
+      ctx.lineTo(px2 + TILE,     py2 + TILE);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = pDark;
+      ctx.beginPath();
+      ctx.moveTo(px2,            py2 + TILE);
+      ctx.lineTo(px2 + 4,        py2 + TILE - 4);
+      ctx.lineTo(px2 + 10,       py2 + TILE - h2);
+      ctx.lineTo(px2 + 16,       py2 + TILE - h2 + 8);
+      ctx.lineTo(px2 + 22,       py2 + TILE - h2 - 2);
+      ctx.lineTo(px2 + 28,       py2 + TILE - h2 + 6);
+      ctx.lineTo(px2 + TILE,     py2 + TILE - 8);
+      ctx.lineTo(px2 + TILE,     py2 + TILE);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // L8 — tunnel mouth at the goal tile, leading "down into L9 / Shelob's Lair".
+  // Painted as a dark stone archway with a black opening, plus a thin red ember
+  // glow inside so the entrance reads as a target from a screen away.
+  if (game.mode === 'cirith' && game.goalTiles) {
+    for (const key of game.goalTiles) {
+      const [x, y] = key.split(',').map(Number);
+      const px2 = x * TILE, py2 = y * TILE;
+      // Outer arch stones (3-tile-wide silhouette behind the opening)
+      ctx.fillStyle = '#181820';
+      ctx.fillRect(px2 - TILE, py2 - 2, TILE * 3, TILE + 4);
+      ctx.fillStyle = '#0a0a10';
+      ctx.fillRect(px2 - TILE + 4, py2 + 2, TILE * 3 - 8, TILE);
+      // The opening itself — pure black recess
+      ctx.fillStyle = '#000000';
+      const ox = px2 + 4, oy = py2 + 4, ow = TILE - 8, oh = TILE - 4;
+      ctx.fillRect(ox, oy, ow, oh);
+      // Rounded arch top — two black rectangles tapering inward
+      ctx.fillRect(ox - 3, oy + 4, ow + 6, oh - 4);
+      // Faint ember glow inside (slow pulse so it doesn't distract)
+      const glow = 0.20 + 0.10 * Math.sin(performance.now() / 600);
+      ctx.fillStyle = `rgba(168, 48, 16, ${glow})`;
+      ctx.fillRect(ox + 4, oy + oh - 10, ow - 8, 6);
+      // Keystone notch at the very top of the arch
+      ctx.fillStyle = '#2a2a32';
+      ctx.fillRect(px2 + TILE / 2 - 3, py2 - 4, 6, 8);
+    }
+  }
+
+  // L8 — crumble stones (cracked tiles that collapse a beat after a step).
+  // Visible cracks from the start so the player can see the hazard before
+  // stepping. Once armed (steppedMs set), shake and redden as the timer ticks.
+  if (game.cirithCrumbleTiles) {
+    const cDark = theme.crumbleDark || '#3a322a';
+    const cMid  = theme.crumbleMid  || '#7a6a58';
+    const cHi   = theme.crumbleHi   || '#a89684';
+    const warn  = theme.crumbleWarn || '#a83020';
+    const timer = (LEVELS[game.level - 1] && LEVELS[game.level - 1].crumbleTimerMs) || 900;
+    const shakeStart = (LEVELS[game.level - 1] && LEVELS[game.level - 1].crumbleShakeStartMs) || 300;
+    const nowMs = performance.now();
+    for (const key of game.cirithCrumbleTiles) {
+      const state = game.cirithCrumbleState && game.cirithCrumbleState.get(key);
+      if (state && state.collapsed) continue; // collapsed → already painted as chasm above
+      const [x, y] = key.split(',').map(Number);
+      let ox = 0, oy = 0;
+      let redMix = 0;
+      if (state) {
+        const elapsed = nowMs - state.steppedMs;
+        if (elapsed > shakeStart) {
+          const t = Math.min(1, (elapsed - shakeStart) / Math.max(1, timer - shakeStart));
+          const amp = 1 + t * 2;
+          ox = (Math.random() - 0.5) * amp;
+          oy = (Math.random() - 0.5) * amp;
+          redMix = t;
+        }
+      }
+      const px2 = x * TILE + ox, py2 = y * TILE + oy;
+      ctx.fillStyle = cDark;
+      ctx.fillRect(px2, py2, TILE, TILE);
+      ctx.fillStyle = cMid;
+      ctx.fillRect(px2 + 2, py2 + 2, TILE - 4, TILE - 4);
+      ctx.fillStyle = cHi;
+      ctx.fillRect(px2 + 5, py2 + 5, TILE - 10, TILE - 10);
+      // Hairline cracks — two short diagonal lines for a "cracked stone" read.
+      ctx.fillStyle = cDark;
+      ctx.fillRect(px2 + 8,  py2 + 6,  2, 10);
+      ctx.fillRect(px2 + TILE - 14, py2 + TILE - 16, 2, 10);
+      ctx.fillRect(px2 + 6,  py2 + TILE - 12, 12, 2);
+      if (redMix > 0) {
+        ctx.fillStyle = `rgba(${parseInt(warn.slice(1,3),16)},${parseInt(warn.slice(3,5),16)},${parseInt(warn.slice(5,7),16)},${0.4 * redMix})`;
+        ctx.fillRect(px2, py2, TILE, TILE);
+      }
+    }
+  }
+
+  // L8 — lembas pickups on the side spurs. Same green-orb sprite as L3 so the
+  // visual language stays consistent across the campaign. Pulsing alpha to
+  // make them readable against the dark stone.
+  if (game.cirithLembas) {
+    const pulse = 0.7 + 0.3 * Math.sin(performance.now() / 250);
+    for (const key of game.cirithLembas.keys()) {
+      const [x, y] = key.split(',').map(Number);
+      ctx.globalAlpha = pulse;
+      ctx.drawImage(SPRITES.lembas, x * TILE, y * TILE);
+      ctx.globalAlpha = 1;
     }
   }
 
@@ -8770,6 +11424,43 @@ function render() {
     game.player.draw(ctx, ringActive);
     if (dying) ctx.globalAlpha = 1;
     game.player.sprite = origFrodoSprite;
+
+    // L9 — once the Phial of Galadriel is invoked, Frodo holds it aloft in
+    // one hand. Soft layered blue-white glow with a tiny twinkle so it reads
+    // as a held star, even through the surrounding fog of the cavern.
+    if (game.mode === 'shelob' && game.shelobPhialInvoked && !dying) {
+      const now = performance.now();
+      const twinkle = 0.75 + 0.25 * Math.sin(now / 230);
+      // Hand position — slightly forward of Frodo's torso, offset by the
+      // facing dir so the Phial reads as "held out in front." If he's not
+      // moving, default to a right-hand position.
+      const fx = game.player.dir.x || 0;
+      const fy = game.player.dir.y || 0;
+      const hx = Math.round(game.player.x + (fx ? fx * 8 : 7));
+      const hy = Math.round(game.player.y + (fy ? fy * 6 : -4));
+      ctx.save();
+      ctx.globalAlpha = twinkle * 0.45;
+      ctx.fillStyle = '#80b4ff';
+      ctx.beginPath();
+      ctx.arc(hx, hy, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = twinkle * 0.7;
+      ctx.fillStyle = '#c8e0ff';
+      ctx.beginPath();
+      ctx.arc(hx, hy, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = twinkle;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(hx, hy, 3, 0, Math.PI * 2);
+      ctx.fill();
+      // Sharp cross-glint so it reads as a star, not just a dot.
+      ctx.globalAlpha = twinkle * 0.9;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(hx - 1, hy - 6, 2, 12);
+      ctx.fillRect(hx - 6, hy - 1, 12, 2);
+      ctx.restore();
+    }
     for (const orc of game.orcs) orc.draw(ctx);
     for (const h of game.haradrim) h.draw(ctx);
     for (const inv of game.haradrimInvestigators) inv.draw(ctx);
@@ -8889,6 +11580,238 @@ function render() {
     if (game.troll) game.troll.draw(ctx);
     for (const et of game.endTrolls) et.draw(ctx);
     if (game.gollum) game.gollum.draw(ctx);
+
+    // L9 Shelob — 3-tile-wide dark body + 8 long legs + two glowing green
+    // eyes. Always visible through fog (she's a force of nature, not an
+    // ambush). Drawn at the entity-pixel coordinates the patrol logic uses.
+    if (game.shelob) {
+      const sx = game.shelob.x, sy = game.shelob.y;
+      const facing = game.shelob.dir.x || game.shelobBigLastPatrolDir || 1;
+      // Soft halo so her bulk reads even in fog.
+      ctx.save();
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = '#16060c';
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, TILE * 2.0, TILE * 1.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      // Legs — four pairs, fanned forward / backward of the body.
+      ctx.save();
+      ctx.strokeStyle = '#0a0408';
+      ctx.lineWidth = 3;
+      const legSpreadX = TILE * 1.8;
+      const legSpreadY = TILE * 1.2;
+      const wobble = Math.sin(performance.now() / 140) * 3;
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 4; i++) {
+          const t = (i - 1.5) / 1.5;     // -1..+1 along the body
+          const lx0 = sx + t * TILE * 0.8;
+          const ly0 = sy;
+          const lx1 = sx + t * TILE * 0.8 + side * legSpreadX * (0.6 + 0.15 * i);
+          const ly1 = sy + (side > 0 ? legSpreadY : -legSpreadY) + (i % 2 ? wobble : -wobble);
+          const lxm = (lx0 + lx1) / 2 + side * 4;
+          const lym = (ly0 + ly1) / 2 - 6;
+          ctx.beginPath();
+          ctx.moveTo(lx0, ly0);
+          ctx.quadraticCurveTo(lxm, lym, lx1, ly1);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+      // Body — dark abdomen + smaller head segment.
+      ctx.fillStyle = '#1a0814';
+      ctx.beginPath();
+      ctx.ellipse(sx - facing * 6, sy, TILE * 1.05, TILE * 0.72, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#28101e';
+      ctx.beginPath();
+      ctx.ellipse(sx + facing * TILE * 0.75, sy, TILE * 0.55, TILE * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Patterning highlight on the abdomen.
+      ctx.fillStyle = '#4a1830';
+      ctx.beginPath();
+      ctx.ellipse(sx - facing * 8, sy - 4, TILE * 0.45, TILE * 0.22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Two glowing green eyes — these pierce the fog. Pulsing.
+      const eyePulse = 0.7 + 0.3 * Math.sin(performance.now() / 220);
+      const ex = sx + facing * TILE * 0.95;
+      const eyeOffY = 6;
+      ctx.save();
+      ctx.globalAlpha = eyePulse;
+      ctx.fillStyle = '#80ff80';
+      ctx.beginPath(); ctx.arc(ex, sy - eyeOffY, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(ex, sy + eyeOffY, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(ex, sy - eyeOffY, 2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(ex, sy + eyeOffY, 2, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    // L9 final burst — Shelob rears out of the rock below the goal approach,
+    // far bigger than her corridor form. She rises into place over ~400 ms
+    // (ease-out), then holds, rearing: a low bulbous abdomen, a raised head
+    // segment, eight legs braced wide, and four glowing green eyes. Lethal
+    // zone (col ≥ 53, row ≥ 9) is enforced in update(); this is the visual.
+    if (game.shelobBurst && game.mode === 'shelob') {
+      const now = performance.now();
+      const cx = 54 * TILE;                 // straddles cols 52–55
+      const baseY = 10.5 * TILE;            // body sits across rows 9–11
+      const rise = Math.min(1, (now - game.shelobBurst.spawnedMs) / 400);
+      const eased = 1 - (1 - rise) * (1 - rise);
+      const cy = baseY + (1 - eased) * TILE * 3;   // climbs up from below
+      ctx.save();
+      ctx.translate(cx, cy);
+      // Soft dread halo.
+      ctx.globalAlpha = 0.5;
+      ctx.fillStyle = '#16060c';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, TILE * 3.0, TILE * 2.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      // Eight braced legs, fanned wide and high (rearing posture).
+      ctx.strokeStyle = '#0a0408';
+      ctx.lineWidth = 5;
+      const wob = Math.sin(now / 120) * 4;
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 4; i++) {
+          const spread = TILE * (1.6 + 0.5 * i);
+          const lift = -TILE * (1.4 - 0.5 * i) + (i % 2 ? wob : -wob);
+          ctx.beginPath();
+          ctx.moveTo(0, -TILE * 0.3);
+          ctx.quadraticCurveTo(side * spread * 0.6, lift - TILE * 0.6,
+                               side * spread, lift);
+          ctx.stroke();
+        }
+      }
+      // Low abdomen.
+      ctx.fillStyle = '#1a0814';
+      ctx.beginPath();
+      ctx.ellipse(0, TILE * 0.6, TILE * 1.7, TILE * 1.3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Patterning highlight.
+      ctx.fillStyle = '#4a1830';
+      ctx.beginPath();
+      ctx.ellipse(0, TILE * 0.3, TILE * 0.7, TILE * 0.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Raised head segment.
+      ctx.fillStyle = '#28101e';
+      ctx.beginPath();
+      ctx.ellipse(0, -TILE * 0.9, TILE * 0.95, TILE * 0.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Four glowing green eyes (two pairs) on the raised head, pulsing.
+      const pulse = 0.65 + 0.35 * Math.sin(now / 180);
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = '#80ff80';
+      const eyeY = -TILE * 1.05;
+      for (const [ox, oy, r] of [[-12, 0, 6], [12, 0, 6], [-22, 8, 4], [22, 8, 4]]) {
+        ctx.beginPath(); ctx.arc(ox, eyeY + oy, r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#ffffff';
+      for (const [ox, oy, r] of [[-12, 0, 2.5], [12, 0, 2.5], [-22, 8, 1.6], [22, 8, 1.6]]) {
+        ctx.beginPath(); ctx.arc(ox, eyeY + oy, r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // L9 small spiders. Telegraph = darkened tile + 8 silhouette legs hanging
+    // from a silk thread overhead (only visible if Frodo's light covers the
+    // tile — outside the lit ring they're invisible until they land). Chase =
+    // small black body with eight legs. Retreat = brief upward ascent.
+    if (game.shelobSpiders && game.shelobSpiders.length > 0) {
+      const torchActive = performance.now() < game.shelobTorchUntil;
+      const radius =
+        (game.shelobVisibilityRadius || 3) +
+        (torchActive ? 2 : 0) +
+        (game.shelobPhialInvoked ? 3 : 0);
+      const fx = game.player.tx, fy = game.player.ty;
+      for (const sp of game.shelobSpiders) {
+        const dT = Math.sqrt((sp.tx - fx) ** 2 + (sp.ty - fy) ** 2);
+        // Spiders hide in fog — only render when within the lit ring + a tile.
+        if (dT > radius + 1) continue;
+        const cx = sp.x, cy = sp.y;
+        const now = performance.now();
+        if (sp.state === 'telegraph') {
+          const t = Math.min(1, (now - sp.spawnMs) / 1000);  // 0..1 telegraph progress
+          // Silk thread from the ceiling above the tile.
+          ctx.save();
+          ctx.strokeStyle = '#d8d8e8';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(cx, sp.ty * TILE);
+          ctx.lineTo(cx, cy - TILE * 0.2);
+          ctx.stroke();
+          // Darkened tile (warning halo) — fades darker as t increases.
+          ctx.globalAlpha = 0.25 + 0.45 * t;
+          ctx.fillStyle = '#000';
+          ctx.fillRect(sp.tx * TILE + 2, sp.ty * TILE + 2, TILE - 4, TILE - 4);
+          // Eight unfurling legs silhouette — radius grows with t.
+          ctx.globalAlpha = 0.7 + 0.3 * t;
+          ctx.strokeStyle = '#000';
+          ctx.lineWidth = 2;
+          const legR = 4 + 9 * t;
+          for (let i = 0; i < 8; i++) {
+            const ang = (i / 8) * Math.PI * 2 + Math.PI / 8;
+            const lx1 = cx - TILE * 0.18 + Math.cos(ang) * legR;
+            const ly1 = cy - TILE * 0.15 + Math.sin(ang) * legR;
+            ctx.beginPath();
+            ctx.moveTo(cx - TILE * 0.18, cy - TILE * 0.15);
+            ctx.lineTo(lx1, ly1);
+            ctx.stroke();
+          }
+          // Hint of body.
+          ctx.globalAlpha = 0.85;
+          ctx.fillStyle = '#000';
+          ctx.beginPath();
+          ctx.arc(cx - TILE * 0.18, cy - TILE * 0.15, 3 + 2 * t, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (sp.state === 'chasing') {
+          // Small black body + eight legs.
+          ctx.save();
+          ctx.strokeStyle = '#000';
+          ctx.lineWidth = 2;
+          const tickT = Math.sin(now / 80);
+          for (let i = 0; i < 8; i++) {
+            const ang = (i / 8) * Math.PI * 2 + (i % 2 ? tickT * 0.2 : -tickT * 0.2);
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(cx + Math.cos(ang) * 12, cy + Math.sin(ang) * 12);
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#0a0a14';
+          ctx.beginPath(); ctx.arc(cx, cy, 6, 0, Math.PI * 2); ctx.fill();
+          // Two tiny red eyes.
+          ctx.fillStyle = '#c02018';
+          ctx.fillRect(cx - 2, cy - 2, 2, 2);
+          ctx.fillRect(cx + 1, cy - 2, 2, 2);
+          ctx.restore();
+        } else if (sp.state === 'retreat') {
+          // Ascend toward the ceiling with a fade.
+          const t = Math.min(1, (now - sp.retreatStartMs) / 300);
+          ctx.save();
+          ctx.globalAlpha = 1 - t;
+          ctx.strokeStyle = '#d8d8e8';
+          ctx.lineWidth = 1;
+          const ascY = cy - TILE * 0.6 * t;
+          ctx.beginPath();
+          ctx.moveTo(cx, sp.ty * TILE);
+          ctx.lineTo(cx, ascY);
+          ctx.stroke();
+          ctx.fillStyle = '#0a0a14';
+          ctx.beginPath(); ctx.arc(cx, ascY, 5, 0, Math.PI * 2); ctx.fill();
+          for (let i = 0; i < 8; i++) {
+            const ang = (i / 8) * Math.PI * 2;
+            ctx.strokeStyle = '#000';
+            ctx.beginPath();
+            ctx.moveTo(cx, ascY);
+            ctx.lineTo(cx + Math.cos(ang) * 8, ascY + Math.sin(ang) * 8);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+    }
     if (game.boromir) {
       // Sprint flash — pulsing red tile under Boromir while his lunge is
       // active, so the player gets a clear "he's faster now" tell.
@@ -9146,6 +12069,194 @@ function render() {
     ctx.textBaseline = 'alphabetic';
   }
 
+  // L9 Shelob's Lair — screen-space HUD: SPACE prompt while the Phial is
+  // armed, torch burn bar, Phial star icon once invoked.
+  if (game.mode === 'shelob' && game.state !== 'replay') {
+    const now = performance.now();
+    // Phial SPACE prompt — top-center banner, persistent until invoked.
+    if (game.shelobPhialCollected && !game.shelobPhialInvoked) {
+      const pulse = 0.7 + 0.3 * Math.sin(now / 380);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+      ctx.fillRect(vw / 2 - 200, 8, 400, 30);
+      ctx.fillStyle = `rgba(220, 220, 255, ${pulse})`;
+      ctx.font = 'bold 14px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('Press SPACE to invoke the Phial of Galadriel.', vw / 2, 23);
+      ctx.textAlign = 'start';
+      ctx.textBaseline = 'alphabetic';
+    }
+    // Torch burn bar + Phial star — bottom-left HUD slot.
+    {
+      const torchActive = now < game.shelobTorchUntil;
+      const x0 = 12, y0 = vh - 30;
+      let cursorX = x0;
+      if (torchActive) {
+        const remaining = Math.max(0, (game.shelobTorchUntil - now) / 10000);
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        ctx.fillRect(cursorX - 2, y0 - 2, 124, 14);
+        ctx.fillStyle = '#3a2410';
+        ctx.fillRect(cursorX, y0, 120, 10);
+        ctx.fillStyle = '#f08020';
+        ctx.fillRect(cursorX, y0, Math.round(120 * remaining), 10);
+        ctx.fillStyle = '#ffd060';
+        ctx.fillRect(cursorX, y0, Math.round(120 * remaining), 3);
+        cursorX += 130;
+      }
+      if (game.shelobPhialInvoked) {
+        const twinkle = 0.7 + 0.3 * Math.sin(now / 280);
+        ctx.save();
+        ctx.globalAlpha = twinkle;
+        ctx.fillStyle = '#ffffff';
+        // Simple four-point star.
+        ctx.fillRect(cursorX + 6, y0 - 4, 4, 16);
+        ctx.fillRect(cursorX, y0 + 2, 16, 4);
+        ctx.fillStyle = '#a0c4ff';
+        ctx.fillRect(cursorX + 7, y0 - 2, 2, 12);
+        ctx.fillRect(cursorX + 2, y0 + 3, 12, 2);
+        ctx.restore();
+      }
+    }
+
+    // "Spider-sense" — during the Gollum telegraph (and as long as he's
+    // active), a pulsing red arrow on the screen edge points toward the
+    // marker. Telegraph also draws a quick "*skitter*" text near Frodo as a
+    // sensory cue paired with the skitter sound that just played.
+    const gst = game.shelobGollumState;
+    const showSense =
+      gst === 'telegraph' || gst === 'chasing' || gst === 'fleeing';
+    if (showSense) {
+      let target = null;
+      if (gst === 'telegraph') {
+        target = game.shelobGollumZone === 'A'
+          ? game.shelobGollumZoneA : game.shelobGollumZoneB;
+      } else if (game.gollum) {
+        target = { x: game.gollum.tx, y: game.gollum.ty };
+      }
+      if (target) {
+        // Vector from Frodo to target in world space, then projected to the
+        // viewport edge. dx/dy in screen-pixel space relative to viewport center.
+        const fcx = game.player.x - game.cameraX;
+        const fcy = game.player.y - game.cameraY;
+        const tcx = target.x * TILE + TILE / 2 - game.cameraX;
+        const tcy = target.y * TILE + TILE / 2 - game.cameraY;
+        let dx = tcx - fcx, dy = tcy - fcy;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist > 1) {
+          dx /= dist; dy /= dist;
+          // Place arrow ~30 px from viewport edge along the ray.
+          const margin = 30;
+          const maxX = vw / 2 - margin, maxY = vh / 2 - margin;
+          const tEdge = Math.min(
+            Math.abs(maxX / (dx || 0.0001)),
+            Math.abs(maxY / (dy || 0.0001)),
+          );
+          const ax = vw / 2 + dx * tEdge;
+          const ay = vh / 2 + dy * tEdge;
+          const pulse =
+            gst === 'telegraph' ? 0.6 + 0.4 * Math.sin(now / 90)
+                                 : 0.5 + 0.3 * Math.sin(now / 200);
+          ctx.save();
+          ctx.translate(ax, ay);
+          ctx.rotate(Math.atan2(dy, dx));
+          ctx.globalAlpha = pulse;
+          // Arrow body — small chevron pointing toward the threat.
+          ctx.fillStyle = '#b02018';
+          ctx.beginPath();
+          ctx.moveTo(14, 0);
+          ctx.lineTo(-8, -10);
+          ctx.lineTo(-3, 0);
+          ctx.lineTo(-8, 10);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#ffd0c0';
+          ctx.fillRect(-2, -2, 12, 4);
+          ctx.restore();
+          // Telegraph beat — also flash a "*skitter*" tag near Frodo so the
+          // sound + sense pair lands clearly.
+          if (gst === 'telegraph') {
+            const elapsed = now - game.shelobGollumTelegraphStart;
+            const tFade = Math.max(0, 1 - elapsed / 1500);
+            ctx.save();
+            ctx.globalAlpha = tFade;
+            ctx.font = 'italic bold 14px monospace';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#000';
+            ctx.fillText('*skitter*', fcx + 1, fcy - 32 + 1);
+            ctx.fillStyle = '#ffb070';
+            ctx.fillText('*skitter*', fcx, fcy - 32);
+            ctx.restore();
+          }
+        }
+      }
+    }
+
+    // Sting — the blade glows blue toward the nearest crawling threat
+    // (spiders + Shelob) within 6 tiles, brighter the closer it is. This is
+    // the player's compass in the dark: he can't see a spider outside his lit
+    // ring, but Sting points at it and burns hotter as it nears. (Gollum keeps
+    // his own red spider-sense arrow above.)
+    {
+      const fx = game.player.tx, fy = game.player.ty;
+      let nearest = null, nearestD = Infinity;
+      const consider = (tx, ty) => {
+        const d = Math.sqrt((tx - fx) ** 2 + (ty - fy) ** 2);
+        if (d < nearestD) { nearestD = d; nearest = { tx, ty }; }
+      };
+      if (game.shelobSpiders) for (const sp of game.shelobSpiders) consider(sp.tx, sp.ty);
+      if (game.shelob) consider(game.shelob.tx, game.shelob.ty);
+      if (game.shelobBurst) consider(game.shelobBurst.x, game.shelobBurst.y);
+
+      if (nearest && nearestD <= 6) {
+        // Proximity → brightness. 6 tiles ≈ faint, ≤2 tiles ≈ full + pulsing.
+        const prox = Math.max(0.15, Math.min(1, (6 - nearestD) / 4));
+        const pulse = nearestD <= 2.5 ? 0.75 + 0.25 * Math.sin(now / 110) : 1;
+        const glow = prox * pulse;
+        const fcx = game.player.x - game.cameraX;
+        const fcy = game.player.y - game.cameraY;
+        const tcx = nearest.tx * TILE + TILE / 2 - game.cameraX;
+        const tcy = nearest.ty * TILE + TILE / 2 - game.cameraY;
+        let dx = tcx - fcx, dy = tcy - fcy;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist > 1) {
+          dx /= dist; dy /= dist;
+          const margin = 26;
+          const maxX = vw / 2 - margin, maxY = vh / 2 - margin;
+          const tEdge = Math.min(
+            Math.abs(maxX / (dx || 0.0001)),
+            Math.abs(maxY / (dy || 0.0001)),
+          );
+          const ax = vw / 2 + dx * tEdge;
+          const ay = vh / 2 + dy * tEdge;
+          ctx.save();
+          ctx.translate(ax, ay);
+          ctx.rotate(Math.atan2(dy, dx));
+          // Soft blue halo, intensity = glow.
+          ctx.globalAlpha = glow * 0.5;
+          ctx.fillStyle = '#5ea0ff';
+          ctx.beginPath();
+          ctx.arc(0, 0, 16, 0, Math.PI * 2);
+          ctx.fill();
+          // Sting's blade — slim elven leaf-blade pointing at the threat.
+          ctx.globalAlpha = glow;
+          ctx.fillStyle = '#bfe0ff';
+          ctx.beginPath();
+          ctx.moveTo(18, 0);          // tip
+          ctx.lineTo(2, -4);
+          ctx.lineTo(-10, -3);        // hilt
+          ctx.lineTo(-10, 3);
+          ctx.lineTo(2, 4);
+          ctx.closePath();
+          ctx.fill();
+          // Bright core highlight along the blade.
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(-6, -1, 22, 2);
+          ctx.restore();
+        }
+      }
+    }
+  }
+
   if (game.mode === 'marsh' && game.state !== 'replay') {
     const lvl = LEVELS[game.level - 1];
 
@@ -9379,7 +12490,18 @@ function render() {
   // HUD updates.
   document.getElementById('score').textContent = game.score;
   document.getElementById('lives').textContent = '∞';
-  document.getElementById('level').textContent = game.level;
+  // Level — plus the live faction-fighter count on the tower (design readout).
+  let levelText = `${game.level}`;
+  if (game.mode === 'tower' && game.towerMarchers) {
+    const live = game.towerMarchers.reduce((n, m) => n + (m.state !== 'dying' && m.state !== 'gone' ? 1 : 0), 0);
+    levelText += `  ·  ${live} fighting`;
+  }
+  document.getElementById('level').textContent = levelText;
+  // Player tile coords — handy for design iteration ("change row 47" etc).
+  const coordsEl = document.getElementById('coords');
+  if (coordsEl) {
+    coordsEl.textContent = game.player ? `c${game.player.tx} r${game.player.ty}` : '–';
+  }
   const ringEl = document.getElementById('ring-status');
   const parts = [];
   if (ringActive) {
